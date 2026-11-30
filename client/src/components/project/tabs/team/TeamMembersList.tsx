@@ -10,6 +10,7 @@ import { UserAvatar, StatusPill, Modal } from '@/components/ui';
 export interface TeamMembersListProps {
   project: Project;
   canManageProject?: boolean;
+  canChangeMemberRoles?: boolean;
   onInviteClick: () => void;
   onProjectUpdated: (updated: Project) => void;
   currentUserRole?: string;
@@ -19,6 +20,7 @@ export interface TeamMembersListProps {
 export const TeamMembersList: React.FC<TeamMembersListProps> = ({
   project,
   canManageProject = false,
+  canChangeMemberRoles = false,
   onInviteClick,
   onProjectUpdated,
   currentUserRole,
@@ -194,7 +196,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                 </td>
                 <td className="px-6 py-4 font-medium text-slate-500 dark:text-slate-400">{member.email}</td>
                 <td className="px-6 py-4">
-                  {canManageProject ? (
+                  {canChangeMemberRoles ? (
                     (() => {
                       const isLeadMember = project.lead.email.toLowerCase() === member.email.toLowerCase();
                       const isManagerOrLead = member.role === 'Manager' || member.role === 'Project Lead';
