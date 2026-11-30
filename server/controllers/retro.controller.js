@@ -1,11 +1,31 @@
 import { asyncHandler } from '../middlewares/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import retroService from '../services/retro.service.js';
-import { isLeadOrManagerUser } from '../utils/role.js';
+import mongoose from 'mongoose';
+import Project from '../models/Project.js';
+import {
+  isWorkspaceAdmin,
+  isProjectManagerOrLead,
+  isManagerOrLeadInAnyProject,
+} from '../utils/projectRole.js';
+
+// Retro creation rights are checked against the project the retro is created in,
+// not the user's global role. Standalone retros need Manager/Lead in at least one project.
+const canCreateRetro = async (user, body = {}) => {
+  if (isWorkspaceAdmin(user)) return true;
+  const idOrKey = body.projectId || body.projectKey;
+  if (!idOrKey) return isManagerOrLeadInAnyProject(user);
+  const key = String(idOrKey).toUpperCase();
+  const project = await Project.findOne(
+    mongoose.Types.ObjectId.isValid(idOrKey) ? { $or: [{ _id: idOrKey }, { key }] } : { key },
+    'key lead members'
+  ).lean();
+  return isProjectManagerOrLead(project, user);
+};
 
 class RetroController {
   createRetro = asyncHandler(async (req, res) => {
-    if (!isLeadOrManagerUser(req.user)) {
+    if (!(await canCreateRetro(req.user, req.body))) {
       return res.status(403).json({
         success: false,
         message: 'Permission denied: Developers, QA, and DevOps cannot create retrospective sessions.',
@@ -38,13 +58,7 @@ class RetroController {
   });
 
   inviteTeammate = asyncHandler(async (req, res) => {
-    if (!isLeadOrManagerUser(req.user)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Permission denied: Developers, QA, and DevOps cannot share or invite users to retrospectives.',
-      });
-    }
-
+    // Permission (Admin, retro creator, or this project's Manager/Lead) is enforced in retroService.inviteTeammate.
     const result = await retroService.inviteTeammate(req.params.id, req.user, req.body);
     return ApiResponse.ok(res, result, result.message);
   });

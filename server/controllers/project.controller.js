@@ -3,7 +3,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import projectService from '../services/project.service.js';
 import Project from '../models/Project.js';
 import { isSuperAdmin } from '../config/admin.config.js';
-import { isManagerUser } from '../utils/role.js';
+import { isWorkspaceAdmin } from '../utils/projectRole.js';
 import cronService from '../services/cron.service.js';
 
 class ProjectController {
@@ -67,7 +67,7 @@ class ProjectController {
     }
 
     const userEmail = user.email?.toLowerCase().trim();
-    let canCreate = isManagerUser(user);
+    let canCreate = isWorkspaceAdmin(user);
 
     if (!canCreate && userEmail) {
       const isExistingManager = await Project.findOne({

@@ -11,6 +11,26 @@ import { isSuperAdmin, getSuperAdminEmail } from '../config/admin.config.js';
 import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
 import { isAllowedCompanyEmail } from '../validations/auth.js';
+import { isProjectManagerOrLead } from '../utils/projectRole.js';
+
+// Returns the project a retro board belongs to (with lead + members), so Manager/Lead
+// permissions are checked per project instead of from the user's global role.
+async function resolveLinkedProject(board) {
+  if (!board) return null;
+  if (board.projectId && typeof board.projectId === 'object' && Array.isArray(board.projectId.members)) {
+    return board.projectId;
+  }
+  if (board.project && typeof board.project === 'object' && Array.isArray(board.project.members)) {
+    return board.project;
+  }
+  const or = [
+    ...(board.projectId ? [{ _id: board.projectId }] : []),
+    ...(board.projectKey ? [{ key: board.projectKey }] : []),
+    ...(board.shareToken ? [{ 'retrospectives.shareToken': board.shareToken }] : []),
+  ];
+  if (or.length === 0) return null;
+  return Project.findOne({ $or: or }, 'key lead members').lean();
+}
 
 class RetroService {
   async createRetro(userId, payload) {
@@ -692,17 +712,10 @@ class RetroService {
     const userId = (currentUser?._id || currentUser || '').toString();
     const userRole = (currentUser?.role || '').toLowerCase();
     const userEmail = (currentUser?.email || '').toLowerCase().trim();
-    const userProjectRole = currentUser?.projectRole;
 
     const isAdmin =
       userRole === 'admin' ||
       isSuperAdmin(userEmail);
-
-    const isManager =
-      userProjectRole === 'Manager' ||
-      userProjectRole === 'Project Lead' ||
-      userRole === 'manager' ||
-      userRole.includes('manager');
 
     const isCreator =
       retro.createdBy &&
@@ -710,6 +723,7 @@ class RetroService {
        (retro.createdBy._id && retro.createdBy._id.toString() === userId));
 
     let hasProjectPermission = false;
+    let isLinkedProjectManagerOrLead = false;
     if (retro.projectId || retro.projectKey) {
       try {
         const project = await Project.findOne(
@@ -727,6 +741,7 @@ class RetroService {
           if (isProjectLead || isProjectMgr || isProjectMember) {
             hasProjectPermission = true;
           }
+          isLinkedProjectManagerOrLead = isProjectManagerOrLead(project, currentUser);
         }
       } catch (err) {
         console.warn('[updateRetro] Project permission check error:', err);
@@ -737,7 +752,7 @@ class RetroService {
       retro.approvedMembers && userEmail &&
       retro.approvedMembers.map((e) => e.toLowerCase().trim()).includes(userEmail);
 
-    if (!isAdmin && !isManager && !isCreator && !hasProjectPermission && !isApprovedParticipant) {
+    if (!isAdmin && !isCreator && !hasProjectPermission && !isApprovedParticipant) {
       throw ApiError.forbidden('Retrospective session not found or you do not have permission to edit it.');
     }
 
@@ -746,11 +761,7 @@ class RetroService {
     }
 
     if (payload.status && payload.status !== retro.status) {
-      const canChangeStatus =
-        isAdmin ||
-        isManager ||
-        isCreator ||
-        (hasProjectPermission && (userProjectRole === 'Manager' || userProjectRole === 'Project Lead'));
+      const canChangeStatus = isAdmin || isCreator || isLinkedProjectManagerOrLead;
       if (!canChangeStatus) {
         throw ApiError.forbidden(
           'Permission denied: Only Project Lead, Managers, or Workspace Admins can complete or reopen a retrospective.'
@@ -857,16 +868,10 @@ class RetroService {
     const userId = currentUser?._id || currentUser;
     const userRole = (currentUser?.role || '').toLowerCase();
     const userEmail = (currentUser?.email || '').toLowerCase().trim();
-    const userProjectRole = currentUser?.projectRole;
 
     const isAdmin =
       userRole === 'admin' ||
       isSuperAdmin(userEmail);
-
-    const isManager =
-      userProjectRole === 'Manager' ||
-      userRole === 'manager' ||
-      userRole.includes('manager');
 
     let deleteQuery;
     if (typeof retroId === 'string' && retroId.length === 24 && /^[0-9a-fA-F]{24}$/.test(retroId)) {
@@ -875,8 +880,17 @@ class RetroService {
       deleteQuery = { $or: [{ _id: retroId }, { shareToken: retroId }] };
     }
 
+    // Admins, the retro's creator, or the Manager/Lead of the retro's own project may delete it.
+    let canDeleteAny = isAdmin;
+    if (!canDeleteAny) {
+      const existing = await RetroBoard.findOne(deleteQuery, 'projectId projectKey shareToken').lean();
+      if (existing) {
+        canDeleteAny = isProjectManagerOrLead(await resolveLinkedProject(existing), currentUser);
+      }
+    }
+
     let retro;
-    if (isAdmin || isManager) {
+    if (canDeleteAny) {
       retro = await RetroBoard.findOneAndDelete(deleteQuery);
     } else {
       retro = await RetroBoard.findOneAndDelete({ ...deleteQuery, createdBy: userId });
@@ -935,14 +949,8 @@ class RetroService {
     const userId = (currentUser?._id || currentUser || '').toString();
     const userRole = (currentUser?.role || '').toLowerCase();
     const userEmail = (currentUser?.email || '').toLowerCase().trim();
-    const userProjectRole = currentUser?.projectRole;
 
     const isAdmin = userRole === 'admin' || isSuperAdmin(userEmail);
-    const isManager =
-      userProjectRole === 'Manager' ||
-      userProjectRole === 'Project Lead' ||
-      userRole === 'manager' ||
-      userRole.includes('manager');
 
     const isCreator =
       retro.createdBy &&
@@ -968,7 +976,7 @@ class RetroService {
       } catch (err) {}
     }
 
-    if (!isAdmin && !isManager && !isCreator && !hasProjectPermission) {
+    if (!isAdmin && !isCreator && !hasProjectPermission) {
       throw ApiError.forbidden('Retrospective session not found or you do not have permission to invite teammates.');
     }
 
@@ -1355,11 +1363,9 @@ class RetroService {
 
       const isManagerOrAdmin =
         user.role === 'admin' ||
-        user.projectRole === 'admin' ||
-        user.projectRole === 'manager' ||
-        user.projectRole === 'lead' ||
+        isSuperAdmin(userEmail) ||
         userEmail === retroBoardDoc.facilitatorEmail?.toLowerCase().trim() ||
-        isSuperAdmin(userEmail);
+        isProjectManagerOrLead(await resolveLinkedProject(retroBoardDoc), user);
 
       if (text !== undefined && !isAuthor && !isManagerOrAdmin) {
         throw ApiError.forbidden('Permission denied: Only the original author or manager can edit feedback.');
@@ -1437,19 +1443,13 @@ class RetroService {
     if (user) {
       const email = (user.email || '').toLowerCase().trim();
       const role = (user.role || '').toLowerCase().trim();
-      const projectRole = (user.projectRole || '').toLowerCase().trim();
 
       const isWsAdmin =
         role === 'admin' ||
         isSuperAdmin(email);
 
       let isManagerOrAdmin =
-        isWsAdmin ||
-        role === 'manager' ||
-        role.includes('lead') ||
-        role.includes('manager') ||
-        projectRole === 'manager' ||
-        projectRole.includes('lead');
+        isWsAdmin;
 
       if (!isManagerOrAdmin && existingBoard.createdBy) {
         const createdById =
@@ -1469,9 +1469,7 @@ class RetroService {
         }
       }
 
-      const linkedProject = (existingBoard.projectId && typeof existingBoard.projectId === 'object')
-        ? existingBoard.projectId
-        : ((existingBoard.project && typeof existingBoard.project === 'object') ? existingBoard.project : null);
+      const linkedProject = await resolveLinkedProject(existingBoard);
 
       if (!isManagerOrAdmin && linkedProject) {
         const leadEmail = (linkedProject.lead?.email || '').toLowerCase().trim();
@@ -1544,19 +1542,13 @@ class RetroService {
     if (user) {
       const email = (user.email || '').toLowerCase().trim();
       const role = (user.role || '').toLowerCase().trim();
-      const projectRole = (user.projectRole || '').toLowerCase().trim();
 
       const isWsAdmin =
         role === 'admin' ||
         isSuperAdmin(email);
 
       let isManagerOrAdmin =
-        isWsAdmin ||
-        role === 'manager' ||
-        role.includes('lead') ||
-        role.includes('manager') ||
-        projectRole === 'manager' ||
-        projectRole.includes('lead');
+        isWsAdmin;
 
       if (!isManagerOrAdmin && retro.createdBy) {
         const createdById =
@@ -1576,9 +1568,7 @@ class RetroService {
         }
       }
 
-      const linkedProject = (retro.projectId && typeof retro.projectId === 'object')
-        ? retro.projectId
-        : ((retro.project && typeof retro.project === 'object') ? retro.project : null);
+      const linkedProject = await resolveLinkedProject(retro);
 
       if (!isManagerOrAdmin && linkedProject) {
         const leadEmail = (linkedProject.lead?.email || '').toLowerCase().trim();
@@ -1670,15 +1660,9 @@ class RetroService {
 
       const email = userEmail;
       const role = (user.role || '').toLowerCase().trim();
-      const projectRole = (user.projectRole || '').toLowerCase().trim();
       let isManagerOrAdmin =
         role === 'admin' ||
-        isSuperAdmin(email) ||
-        role === 'manager' ||
-        role.includes('lead') ||
-        role.includes('manager') ||
-        projectRole === 'manager' ||
-        projectRole.includes('lead');
+        isSuperAdmin(email);
 
       if (!isManagerOrAdmin && existing.createdBy) {
         const createdById = typeof existing.createdBy === 'object' ? String(existing.createdBy._id || existing.createdBy.id || '') : String(existing.createdBy);
@@ -1688,9 +1672,7 @@ class RetroService {
         }
       }
 
-      const linkedProject = (existing.projectId && typeof existing.projectId === 'object')
-        ? existing.projectId
-        : ((existing.project && typeof existing.project === 'object') ? existing.project : null);
+      const linkedProject = await resolveLinkedProject(existing);
 
       if (!isManagerOrAdmin && linkedProject) {
         const leadEmail = (linkedProject.lead?.email || '').toLowerCase().trim();

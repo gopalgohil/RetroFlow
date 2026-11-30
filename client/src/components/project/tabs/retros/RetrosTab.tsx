@@ -8,12 +8,12 @@ import { UserAvatar } from '@/components/ui';
 import { ShareInviteModal, ShareInviteSession } from '@/components/dashboard/ShareInviteModal';
 import { CustomizeRetroModal } from '@/components/dashboard/CustomizeRetroModal';
 import { ProjectApiService } from '@/services/projectApi';
-import { ProjectDataService } from '@/services/mockProjectData';
 import { api } from '@/lib/api';
 import { RetroCard } from './RetroCard';
 import { RetroCardSkeleton } from './RetroCardSkeleton';
 import { RetrosPagination } from './RetrosPagination';
 import { DeleteRetroModal } from './DeleteRetroModal';
+import { notifyError } from '@/lib/notify';
 
 export interface RetrosTabProps {
   project: Project;
@@ -243,18 +243,8 @@ export const RetrosTab: React.FC<RetrosTabProps> = ({
           onProjectUpdated(updated);
         }
         await fetchRetrosPage(currentPage);
-      } catch {
-        const fallback = ProjectDataService.updateProjectRetro(project.id, identifier, {
-          title: payload.title,
-          scheduledDate: payload.scheduledDate,
-          startDate: payload.startDate,
-          endDate: payload.endDate,
-          sprintName: payload.sprintName,
-        });
-        if (fallback && onProjectUpdated) {
-          onProjectUpdated(fallback);
-        }
-        await fetchRetrosPage(currentPage);
+      } catch (fallbackErr) {
+        notifyError(fallbackErr, 'Failed to update retrospective.');
       }
     } finally {
       setIsCustomizeOpen(false);
@@ -278,16 +268,8 @@ export const RetrosTab: React.FC<RetrosTabProps> = ({
       setDeletingRetro(null);
       await fetchRetrosPage(currentPage);
     } catch (err) {
-      console.warn('[RetrosTab] Delete via API fallback:', err);
-      const fallback = ProjectDataService.deleteProjectRetro(
-        project.id,
-        deletingRetro.id || deletingRetro.shareToken
-      );
-      if (fallback && onProjectUpdated) {
-        onProjectUpdated(fallback);
-      }
       setDeletingRetro(null);
-      await fetchRetrosPage(currentPage);
+      notifyError(err, 'Failed to delete retrospective.');
     } finally {
       setIsDeleting(false);
     }

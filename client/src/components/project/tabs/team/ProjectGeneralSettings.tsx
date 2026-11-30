@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Project } from '@/types/project';
 import { ProjectApiService } from '@/services/projectApi';
-import { ProjectDataService } from '@/services/mockProjectData';
+import { getErrorMessage } from '@/lib/notify';
 
 export interface ProjectGeneralSettingsProps {
   project: Project;
@@ -75,23 +75,8 @@ export const ProjectGeneralSettings: React.FC<ProjectGeneralSettingsProps> = ({
       setShowToast(true);
       setTimeout(() => setSavedNotice(false), 3000);
       setTimeout(() => setShowToast(false), 4000);
-    } catch {
-      try {
-        const projects = ProjectDataService.getProjects();
-        const idx = projects.findIndex((p) => p.id === project.id);
-        if (idx !== -1) {
-          projects[idx].name = name.trim();
-          projects[idx].description = description.trim();
-          projects[idx].autoMonthlyRetro = autoMonthlyRetro;
-          onProjectUpdated(projects[idx]);
-        }
-        setSavedNotice(true);
-        setShowToast(true);
-        setTimeout(() => setSavedNotice(false), 3000);
-        setTimeout(() => setShowToast(false), 4000);
-      } catch {
-        setErrorMessage('Failed to save project configuration. Please try again.');
-      }
+    } catch (err) {
+      setErrorMessage(getErrorMessage(err, 'Failed to save project configuration. Please try again.'));
     } finally {
       setIsSaving(false);
     }

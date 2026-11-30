@@ -5,6 +5,7 @@ import { Project, Sprint } from '@/types/project';
 import { ProjectApiService } from '@/services/projectApi';
 import { ProjectDataService } from '@/services/mockProjectData';
 import { RetroCard, StickyCard } from '@/types/retro';
+import { notifyError } from '@/lib/notify';
 
 interface ExportOptions {
   projectId: string;
@@ -111,34 +112,19 @@ export function useRetroProjectIntegration(): UseRetroProjectIntegrationReturn {
 
         ProjectApiService.clearProjectsCache();
 
-        ProjectDataService.exportActionItemsToSprint(projectId, sprintId, itemsToExport);
-
         return {
           success: true,
           count: result.exportedCount,
           sprintName: result.targetSprint?.name || 'Sprint Backlog',
         };
       } catch (err) {
-        console.error('[useRetroProjectIntegration] Export API error:', err);
-        const fallback = ProjectDataService.exportActionItemsToSprint(
-          projectId,
-          sprintId,
-          actionCards.map((c: any) => ({
-            title: c.text,
-            description: c.description || '',
-            sourceRetroId: retroId,
-            sourceRetroTitle: retroTitle,
-          }))
-        );
-
         setIsExporting(false);
-        setExportSuccess(true);
-        setExportedCount(fallback.addedCount);
-
+        setExportSuccess(false);
+        notifyError(err, 'Failed to export action items.');
         return {
-          success: true,
-          count: fallback.addedCount,
-          sprintName: 'Sprint Backlog',
+          success: false,
+          count: 0,
+          sprintName: '',
         };
       }
     },

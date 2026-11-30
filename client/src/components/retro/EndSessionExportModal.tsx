@@ -424,13 +424,14 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
       }
     }
 
-    await exportActionItems({
+    const exportResult = await exportActionItems({
       projectId: selectedProject.id,
       sprintId: sprintIdToUse,
       retroId,
       retroTitle,
       actionCards: itemsToExport,
     });
+    if (!exportResult.success) return;
 
     const targetSprintObj = selectedProject.sprints?.find((s) => s.id === sprintIdToUse);
     const updatedCardsList = cards.map((c) => {

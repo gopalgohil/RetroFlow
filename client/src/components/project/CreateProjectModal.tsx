@@ -19,7 +19,6 @@ import {
   CreateProjectPayload,
   Project,
 } from '@/types/project';
-import { ProjectDataService } from '@/services/mockProjectData';
 import { ProjectApiService, MembersApiService } from '@/services/projectApi';
 import { api, ENDPOINTS } from '@/lib/api';
 import { Modal, StatusPill, UserAvatar } from '@/components/ui';

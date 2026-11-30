@@ -9,6 +9,7 @@ import emailService from './email.service.js';
 import { generateToken } from '../utils/token.js';
 import { ApiError } from '../utils/ApiError.js';
 import { isSuperAdmin, getSuperAdminEmail } from '../config/admin.config.js';
+import { isProjectManagerOrLead, isProjectManager } from '../utils/projectRole.js';
 import { isAllowedCompanyEmail } from '../validations/auth.js';
 import { getRetroNamespace } from '../sockets/retro.socket.js';
 
@@ -1658,8 +1659,6 @@ class ProjectService {
     const email = currentUser?.email?.toLowerCase()?.trim();
     const isManager =
       isAdmin ||
-      currentUser?.role?.toLowerCase() === 'manager' ||
-      currentUser?.projectRole === 'Manager' ||
       (email &&
         Array.isArray(project.members) &&
         project.members.some(
@@ -2600,7 +2599,6 @@ class ProjectService {
     const userEmail = currentUser?.email?.toLowerCase().trim();
     const userName = currentUser?.name?.toLowerCase().trim();
     const userRole = currentUser?.role?.toLowerCase().trim();
-    const userProjectRole = currentUser?.projectRole?.toLowerCase().trim();
 
     if (!currentUser) {
       const error = new Error('Authentication required to access action items.');
@@ -2612,15 +2610,8 @@ class ProjectService {
       userRole === 'admin' ||
       isSuperAdmin(userEmail);
 
-    const isManager =
-      isAdmin ||
-      userRole === 'manager' ||
-      userRole?.includes('manager') ||
-      userProjectRole === 'manager' ||
-      userRole?.includes('lead') ||
-      userProjectRole?.toLowerCase().includes('lead');
-
-    const fetchAll = (options.all === true || options.all === 'true') && isManager;
+    // "All items" view is allowed per project: Admins everywhere, Managers/Leads only in their own projects.
+    const wantsAll = options.all === true || options.all === 'true';
 
     let projectQuery = {};
     if (!isAdmin && userEmail) {
@@ -2639,6 +2630,7 @@ class ProjectService {
     const normalizeKey = (str) => (str ? str.toString().toLowerCase().trim() : '');
 
     for (const proj of projects) {
+      const fetchAll = wantsAll && (isAdmin || isProjectManagerOrLead(proj, currentUser));
       const sprints = proj.sprints || [];
       for (const sprint of sprints) {
         const items = sprint.items || [];
@@ -2733,8 +2725,9 @@ class ProjectService {
     if (!isAdmin && userEmail) {
       const projectIds = projects.map((p) => p._id);
       const projectKeys = projects.map((p) => p.key).filter(Boolean);
+      const fetchAllRetros = wantsAll && projects.some((p) => isProjectManagerOrLead(p, currentUser));
 
-      if (fetchAll) {
+      if (fetchAllRetros) {
         retroQuery = {
           $or: [
             { projectId: { $in: projectIds } },
@@ -2990,16 +2983,28 @@ class ProjectService {
 
     if (status === 'done' && currentUser) {
       const userRole = (currentUser.role || '').toLowerCase().trim();
-      const userProjectRole = (currentUser.projectRole || '').toLowerCase().trim();
       const userEmail = (currentUser.email || '').toLowerCase().trim();
-
       const isAdmin = userRole === 'admin' || isSuperAdmin(userEmail);
-      const isManager =
-        isAdmin ||
-        userRole === 'manager' ||
-        userRole.includes('manager') ||
-        userProjectRole === 'manager' ||
-        userProjectRole.includes('manager');
+
+      // Must be a Manager of the project this item belongs to (not just a Manager somewhere).
+      let isManager = isAdmin;
+      if (!isManager) {
+        let owningProject = await Project.findOne({ 'sprints.items.id': itemId }, 'key lead members').lean();
+        if (!owningProject) {
+          const cardConds = [{ 'cards.cardId': itemId }, { 'cards.id': itemId }];
+          if (mongoose.isValidObjectId(itemId)) cardConds.push({ 'cards._id': itemId });
+          const board = await RetroBoard.findOne({ $or: cardConds }, 'projectId projectKey shareToken').lean();
+          if (board) {
+            const or = [
+              ...(board.projectId ? [{ _id: board.projectId }] : []),
+              ...(board.projectKey ? [{ key: board.projectKey }] : []),
+              ...(board.shareToken ? [{ 'retrospectives.shareToken': board.shareToken }] : []),
+            ];
+            owningProject = or.length ? await Project.findOne({ $or: or }, 'key lead members').lean() : null;
+          }
+        }
+        isManager = isProjectManager(owningProject, currentUser);
+      }
 
       if (!isManager) {
         const error = new Error('Only Admin or Project Manager can mark action items as Completed.');

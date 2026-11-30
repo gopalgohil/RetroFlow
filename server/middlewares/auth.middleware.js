@@ -5,6 +5,7 @@ import { verifyToken } from '../utils/token.js';
 import User from '../models/User.js';
 import { isSuperAdmin } from '../config/admin.config.js';
 import { isAllowedCompanyEmail } from '../validations/auth.js';
+import { isWorkspaceAdmin, isManagerInAnyProject } from '../utils/projectRole.js';
 
 const COMPANY_EMAIL_ONLY_MESSAGE =
   'Access restricted: Only official @digiflux.io or @internal.digiflux.io accounts are allowed.';
@@ -114,18 +115,8 @@ export const requireManagerOrAdmin = asyncHandler(async (req, res, next) => {
     throw ApiError.unauthorized('Authentication required to access analytics.');
   }
 
-  const email = (user.email || '').toLowerCase().trim();
-  const role = (user.role || '').toLowerCase().trim();
-  const projectRole = (user.projectRole || '').toLowerCase().trim();
-
-  const isAdmin =
-    role === 'admin' ||
-    isSuperAdmin(email);
-
-  const isManager =
-    isAdmin ||
-    role === 'manager' ||
-    projectRole === 'manager';
+  // Manager rights come from project membership (Manager in at least one project), not the global role field.
+  const isManager = isWorkspaceAdmin(user) || (await isManagerInAnyProject(user));
 
   if (!isManager) {
     throw ApiError.forbidden('Access denied. Retro Analytics is reserved strictly for Workspace Administrators and Managers.');

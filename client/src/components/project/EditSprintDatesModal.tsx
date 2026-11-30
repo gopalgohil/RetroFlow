@@ -5,8 +5,8 @@ import { Calendar, Clock, Check, AlertCircle } from 'lucide-react';
 import { Modal } from '@/components/ui';
 import { Sprint, Project } from '@/types/project';
 import { ProjectApiService } from '@/services/projectApi';
-import { ProjectDataService } from '@/services/mockProjectData';
 import { formatDateDMY } from '@/lib/dateUtils';
+import { getErrorMessage } from '@/lib/notify';
 
 interface EditSprintDatesModalProps {
   isOpen: boolean;
@@ -142,22 +142,7 @@ export const EditSprintDatesModal: React.FC<EditSprintDatesModalProps> = ({
         onClose();
       }
     } catch (err: any) {
-      console.warn('[EditSprintDates] Fallback to local persistence:', err);
-      try {
-        const fallback = ProjectDataService.updateSprintDates(
-          projectId,
-          sprint.id,
-          payload
-        );
-        if (fallback) {
-          onSprintUpdated(fallback);
-          onClose();
-        } else {
-          setError(err.message || 'Failed to update sprint dates. Please try again.');
-        }
-      } catch (fallbackErr: any) {
-        setError(fallbackErr.message || 'Validation error saving dates.');
-      }
+      setError(getErrorMessage(err, 'Failed to update sprint dates. Please try again.'));
     } finally {
       setIsSaving(false);
     }

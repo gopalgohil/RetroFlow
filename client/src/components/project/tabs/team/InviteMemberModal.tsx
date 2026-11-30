@@ -4,9 +4,9 @@ import React, { useState, useEffect } from 'react';
 import { UserPlus } from 'lucide-react';
 import { Project, ProjectMemberRole } from '@/types/project';
 import { ProjectApiService, MembersApiService } from '@/services/projectApi';
-import { ProjectDataService } from '@/services/mockProjectData';
 import { Modal } from '@/components/ui';
 import { validateEmailAddress } from '@/lib/validations/auth';
+import { getErrorMessage } from '@/lib/notify';
 
 export interface InviteMemberModalProps {
   isOpen: boolean;
@@ -119,13 +119,9 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
         role: inviteRole,
       });
       if (updated) onProjectUpdated(updated);
-    } catch {
-      const updated = ProjectDataService.addMember(project.id, {
-        name: inviteName.trim(),
-        email: inviteEmail.trim().toLowerCase(),
-        role: inviteRole,
-      });
-      if (updated) onProjectUpdated(updated);
+    } catch (err) {
+      setInviteError(getErrorMessage(err, 'Failed to add member. Please try again.'));
+      return;
     }
 
     setInviteName('');

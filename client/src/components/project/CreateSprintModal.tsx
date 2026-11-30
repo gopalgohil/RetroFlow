@@ -5,7 +5,6 @@ import { Calendar, Clock, Check, AlertCircle, Plus, AlertTriangle } from 'lucide
 import { Modal } from '@/components/ui';
 import { Sprint, Project } from '@/types/project';
 import { ProjectApiService } from '@/services/projectApi';
-import { ProjectDataService } from '@/services/mockProjectData';
 import { formatDateDMY } from '@/lib/dateUtils';
 
 interface CreateSprintModalProps {
@@ -205,24 +204,12 @@ export const CreateSprintModal: React.FC<CreateSprintModalProps> = ({
         goal: goal.trim() || undefined,
       };
 
-      try {
-        const res = await ProjectApiService.createSprint(projectId, payload);
-        if (res && res.project && res.sprint) {
-          onSprintCreated(res.project, res.sprint);
-          onClose();
-          return;
-        }
-      } catch (apiErr: any) {
-        console.warn('[CreateSprintModal] API call failed, falling back to local storage:', apiErr);
-      }
-
-      // Local fallback
-      const mockResult = ProjectDataService.createSprint(projectId, payload);
-      if (mockResult) {
-        onSprintCreated(mockResult.project, mockResult.sprint);
+      const res = await ProjectApiService.createSprint(projectId, payload);
+      if (res && res.project && res.sprint) {
+        onSprintCreated(res.project, res.sprint);
         onClose();
       } else {
-        throw new Error('Failed to create sprint locally');
+        throw new Error('Failed to create sprint. Please try again.');
       }
     } catch (err: any) {
       console.error('[CreateSprintModal] Error creating sprint:', err);

@@ -5,7 +5,6 @@ import { Layers, Plus } from 'lucide-react';
 import { Project, Sprint } from '@/types/project';
 import { PaginationMeta } from '@/types/retro';
 import { ProjectApiService } from '@/services/projectApi';
-import { ProjectDataService } from '@/services/mockProjectData';
 import { ConfirmDialog } from '@/components/ui';
 import { EditSprintDatesModal } from '@/components/project/EditSprintDatesModal';
 import { CreateSprintModal } from '@/components/project/CreateSprintModal';
@@ -16,6 +15,7 @@ import {
 } from './SprintFilterBar';
 import { SprintCard } from './SprintCard';
 import { SprintsPagination } from './SprintsPagination';
+import { notifyError } from '@/lib/notify';
 
 export interface SprintsTabProps {
   project: Project;
@@ -323,14 +323,8 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
       );
       if (updated) onProjectUpdated(updated);
     } catch (err) {
-      console.warn('[SprintsTab] API update fallback to mock:', err);
-      const fallback = ProjectDataService.updateSprintItemStatus(
-        project.id,
-        sprintId,
-        itemId,
-        newStatus
-      );
-      if (fallback) onProjectUpdated(fallback);
+      onProjectUpdated(project);
+      notifyError(err, 'Failed to update item status.');
     } finally {
       setUpdatingItemId(null);
     }
@@ -367,7 +361,8 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
       );
       if (updated) onProjectUpdated(updated);
     } catch (err) {
-      console.warn('[SprintsTab] API update item dueDate fallback:', err);
+      onProjectUpdated(project);
+      notifyError(err, 'Failed to update due date.');
     } finally {
       setUpdatingItemId(null);
     }
@@ -410,13 +405,8 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
       );
       if (updated) onProjectUpdated(updated);
     } catch (err) {
-      console.warn('[SprintsTab] API delete item fallback to mock:', err);
-      const fallback = ProjectDataService.deleteSprintItem(
-        project.id,
-        sprintId,
-        itemId
-      );
-      if (fallback) onProjectUpdated(fallback);
+      onProjectUpdated(project);
+      notifyError(err, 'Failed to delete item.');
     } finally {
       setDeletingItemId(null);
     }
@@ -436,9 +426,8 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
     try {
       const updated = await ProjectApiService.completeSprint(project.id, sprint.id);
       if (updated) onProjectUpdated(updated);
-    } catch {
-      const updated = ProjectDataService.completeSprint(project.id, sprint.id);
-      if (updated) onProjectUpdated(updated);
+    } catch (err) {
+      notifyError(err, 'Failed to complete sprint.');
     }
     setSprintToComplete(null);
   };
@@ -480,9 +469,8 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
       const updated = await ProjectApiService.startSprint(project.id, sprint.id);
       if (updated) onProjectUpdated(updated);
     } catch (err) {
-      console.warn('[SprintsTab] API start sprint fallback to mock:', err);
-      const fallback = ProjectDataService.startSprint(project.id, sprint.id);
-      if (fallback) onProjectUpdated(fallback);
+      onProjectUpdated(project);
+      notifyError(err, 'Failed to start sprint.');
     }
   };
 
@@ -514,9 +502,8 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
       const updated = await ProjectApiService.startSprint(project.id, sprint.id);
       if (updated) onProjectUpdated(updated);
     } catch (err) {
-      console.warn('[SprintsTab] API reopen sprint fallback to mock:', err);
-      const fallback = ProjectDataService.startSprint(project.id, sprint.id);
-      if (fallback) onProjectUpdated(fallback);
+      onProjectUpdated(project);
+      notifyError(err, 'Failed to reopen sprint.');
     }
   };
 
@@ -525,9 +512,7 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
       const updated = await ProjectApiService.deleteSprint(project.id, sprint.id);
       if (updated) onProjectUpdated(updated);
     } catch (err) {
-      console.warn('[SprintsTab] API delete sprint fallback to mock:', err);
-      const fallback = ProjectDataService.deleteSprint(project.id, sprint.id);
-      if (fallback) onProjectUpdated(fallback);
+      notifyError(err, 'Failed to delete sprint.');
     }
     setSprintToDelete(null);
   };

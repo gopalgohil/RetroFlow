@@ -4,8 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { Users, UserPlus, Check, Trash2, X, Loader2 } from 'lucide-react';
 import { Project, ProjectMemberRole } from '@/types/project';
 import { ProjectApiService } from '@/services/projectApi';
-import { ProjectDataService } from '@/services/mockProjectData';
 import { UserAvatar, StatusPill, Modal } from '@/components/ui';
+import { notifyError } from '@/lib/notify';
 
 export interface TeamMembersListProps {
   project: Project;
@@ -67,15 +67,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
       );
       if (updated) onProjectUpdated(updated);
     } catch (err: any) {
-      console.warn('Backend updateMemberRole failed, trying local fallback:', err);
-      try {
-        const updated = ProjectDataService.updateMemberRole(
-          project.id,
-          member.id || member.email,
-          newRole
-        );
-        if (updated) onProjectUpdated(updated);
-      } catch (fallbackErr) {}
+      notifyError(err, 'Failed to update member role.');
     } finally {
       setUpdatingMemberId(null);
     }
@@ -95,19 +87,8 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
       setTimeout(() => setMemberRemovedNotice(null), 3500);
       setMemberToRemove(null);
     } catch (err: any) {
-      console.warn('Backend removeMember failed, trying local fallback:', err);
-      try {
-        const updated = ProjectDataService.removeMember(
-          project.id,
-          target.id || target.email
-        );
-        if (updated) onProjectUpdated(updated);
-        setMemberRemovedNotice(`Removed ${target.name} from project.`);
-        setTimeout(() => setMemberRemovedNotice(null), 3500);
-        setMemberToRemove(null);
-      } catch (fallbackErr: any) {
-        alert(err?.response?.data?.message || err?.message || 'Failed to remove member from project.');
-      }
+      setMemberToRemove(null);
+      notifyError(err, 'Failed to remove member from project.');
     } finally {
       setIsRemovingMember(false);
     }

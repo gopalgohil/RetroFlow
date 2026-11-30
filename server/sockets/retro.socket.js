@@ -377,8 +377,9 @@ export function initRetroSocket(io) {
 
         const existingBoard = await RetroBoard.findOne(
           { shareToken, 'cards.cardId': cardId },
-          { 'cards.$': 1, projectId: 1, facilitatorEmail: 1, ownerEmail: 1 }
+          { 'cards.$': 1, projectId: 1, projectKey: 1, shareToken: 1, createdBy: 1, facilitatorEmail: 1, ownerEmail: 1 }
         ).lean();
+        await attachLinkedProject(existingBoard);
 
         if (!existingBoard || !existingBoard.cards || existingBoard.cards.length === 0) {
           if (callback) callback({ error: 'Card or session not found' });
@@ -490,6 +491,24 @@ export function initRetroSocket(io) {
       }
     });
 
+    // Ensures board.projectId holds the linked project document (lead + members),
+    // so per-project role checks work even when the board was loaded without populate.
+    async function attachLinkedProject(board) {
+      if (!board) return board;
+      if (board.projectId && typeof board.projectId === 'object' && Array.isArray(board.projectId.members)) {
+        return board;
+      }
+      const or = [
+        ...(board.projectId ? [{ _id: board.projectId }] : []),
+        ...(board.projectKey ? [{ key: board.projectKey }] : []),
+        ...(board.shareToken ? [{ 'retrospectives.shareToken': board.shareToken }] : []),
+      ];
+      if (or.length === 0) return board;
+      const project = await Project.findOne({ $or: or }, 'key lead members').lean();
+      if (project) board.projectId = project;
+      return board;
+    }
+
     function checkAdminOrManager(board, requester) {
       if (!requester) return false;
       const requesterEmail = (requester?.email || '').toLowerCase().trim();
@@ -504,15 +523,8 @@ export function initRetroSocket(io) {
 
       if (isWsAdmin) return true;
 
-      if (
-        requesterRole === 'manager' ||
-        requesterRole.includes('lead') ||
-        requesterRole.includes('manager') ||
-        requesterProjectRole === 'manager' ||
-        requesterProjectRole.includes('lead')
-      ) {
-        return true;
-      }
+      // Manager/Lead rights are per project: they come only from this board's linked
+      // project (checked below), never from the user's global role/projectRole.
 
       if (board?.createdBy) {
         const createdById =
@@ -635,6 +647,7 @@ export function initRetroSocket(io) {
           if (callback) callback({ error: 'Card or session not found' });
           return;
         }
+        await attachLinkedProject(board);
 
         if (!checkAdminOrManager(board, requester)) {
           console.warn(
@@ -709,6 +722,7 @@ export function initRetroSocket(io) {
           if (callback) callback({ error: 'Session not found' });
           return;
         }
+        await attachLinkedProject(board);
 
         if (!checkAdminOrManager(board, requester)) {
           console.warn(
@@ -756,8 +770,9 @@ export function initRetroSocket(io) {
 
         const board = await RetroBoard.findOne(
           { shareToken, 'cards.cardId': cardId },
-          { createdBy: 1, projectId: 1, projectKey: 1, 'cards.$': 1 }
+          { createdBy: 1, projectId: 1, projectKey: 1, shareToken: 1, 'cards.$': 1 }
         ).populate('projectId').lean();
+        await attachLinkedProject(board);
 
         if (!board || !board.cards || board.cards.length === 0) {
           if (callback) callback({ error: 'Card or session not found' });
