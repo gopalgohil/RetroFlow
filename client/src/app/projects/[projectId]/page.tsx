@@ -48,6 +48,7 @@ import {
   ChevronDown,
   LogOut,
   User as UserIcon,
+  ChevronRight,
 } from 'lucide-react';
 
 function ProjectDetailContent() {
@@ -591,6 +592,25 @@ function ProjectDetailContent() {
             >
               <Menu className="w-5 h-5" />
             </button>
+
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 min-w-0 text-xs">
+              <Link
+                href="/dashboard?tab=projects"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0e1015] hover:bg-slate-50 dark:hover:bg-[#12151c] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all font-bold shadow-2xs group shrink-0"
+                title="Back to Projects"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#88c958] transition-colors" />
+                <span>Projects</span>
+              </Link>
+              {project && (
+                <>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-slate-600 shrink-0 hidden sm:block" />
+                  <span className="font-semibold text-slate-500 dark:text-slate-400 truncate max-w-[240px] hidden sm:block" title={project.name}>
+                    {project.name}
+                  </span>
+                </>
+              )}
+            </nav>
           </div>
 
           <div className="flex items-center gap-2.5">
