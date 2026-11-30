@@ -12,7 +12,7 @@ export interface TeamSettingsTabProps {
   onProjectUpdated: (updated: Project) => void;
   canManageProject?: boolean;
   canDeleteProject?: boolean;
-  canChangeMemberRoles?: boolean;
+  canManageMembers?: boolean;
   currentUserRole?: string;
 }
 
@@ -21,7 +21,7 @@ export const TeamSettingsTab: React.FC<TeamSettingsTabProps> = ({
   onProjectUpdated,
   canManageProject = false,
   canDeleteProject = false,
-  canChangeMemberRoles = false,
+  canManageMembers = false,
   currentUserRole = 'Developer',
 }) => {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
@@ -32,7 +32,7 @@ export const TeamSettingsTab: React.FC<TeamSettingsTabProps> = ({
       <TeamMembersList
         project={project}
         canManageProject={canManageProject}
-        canChangeMemberRoles={canChangeMemberRoles}
+        canManageMembers={canManageMembers}
         onInviteClick={() => setIsInviteOpen(true)}
         onProjectUpdated={onProjectUpdated}
         currentUserRole={currentUserRole}

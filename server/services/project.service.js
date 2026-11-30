@@ -1042,6 +1042,29 @@ class ProjectService {
     }
   }
 
+  // Member management (role change, removal) is restricted to Workspace Admins and this project's Managers.
+  // Project Leads are intentionally excluded.
+  assertCanManageMembers(project, currentUser, action = 'manage project members') {
+    const isAdmin =
+      currentUser &&
+      (currentUser.role?.toLowerCase() === 'admin' ||
+        isSuperAdmin(currentUser.email?.toLowerCase()));
+    if (isAdmin) return;
+
+    const actorEmail = currentUser?.email?.toLowerCase().trim();
+    const actorRecord = actorEmail
+      ? project.members?.find((m) => m.email?.toLowerCase().trim() === actorEmail)
+      : null;
+    const actorRole = (actorRecord?.role || '').toLowerCase().trim();
+    const isDesignatedLead = Boolean(actorEmail) && project.lead?.email?.toLowerCase().trim() === actorEmail;
+    const isProjectManager = actorRole.includes('manager') || (isDesignatedLead && !actorRole);
+    if (!isProjectManager) {
+      const error = new Error(`Access Denied: Only Workspace Admins and project Managers can ${action}.`);
+      error.statusCode = 403;
+      throw error;
+    }
+  }
+
   async createProject(payload, userId = null) {
     const key = payload.key.toUpperCase().trim();
     const existing = await Project.findOne({ key });
@@ -2021,7 +2044,7 @@ class ProjectService {
   async removeMember(idOrKey, memberIdOrEmail, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    this.assertCanManageMembers(project, currentUser, 'remove project members');
 
     const isAdmin =
       currentUser &&
@@ -2089,21 +2112,7 @@ class ProjectService {
       (currentUser.role?.toLowerCase() === 'admin' ||
         isSuperAdmin(currentUser.email?.toLowerCase()));
 
-    // Only Workspace Admins and this project's Managers can change member roles (Project Leads cannot)
-    if (!isAdmin) {
-      const actorEmail = currentUser?.email?.toLowerCase().trim();
-      const actorRecord = actorEmail
-        ? project.members?.find((m) => m.email?.toLowerCase().trim() === actorEmail)
-        : null;
-      const actorRole = (actorRecord?.role || '').toLowerCase().trim();
-      const isDesignatedLead = Boolean(actorEmail) && project.lead?.email?.toLowerCase().trim() === actorEmail;
-      const isProjectManager = actorRole.includes('manager') || (isDesignatedLead && !actorRole);
-      if (!isProjectManager) {
-        const error = new Error('Access Denied: Only Workspace Admins and project Managers can change member roles.');
-        error.statusCode = 403;
-        throw error;
-      }
-    }
+    this.assertCanManageMembers(project, currentUser, 'change member roles');
 
     if (!isAdmin && (newRole === 'Manager' || newRole === 'Project Lead')) {
       const error = new Error('Access Denied: Only workspace administrators can assign Manager or Project Lead roles.');

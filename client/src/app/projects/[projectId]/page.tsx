@@ -541,7 +541,7 @@ function ProjectDetailContent() {
 
   const canManageProject = Boolean(isWorkspaceAdmin || isManager || isProjectLead);
 
-  const canChangeMemberRoles = Boolean(isWorkspaceAdmin || isManager);
+  const canManageMembers = Boolean(isWorkspaceAdmin || isManager);
 
   const initials = activeUser.name
     ? activeUser.name
@@ -908,7 +908,7 @@ function ProjectDetailContent() {
                       onProjectUpdated={handleProjectUpdated}
                       canManageProject={canManageProject}
                       canDeleteProject={canDeleteProject}
-                      canChangeMemberRoles={canChangeMemberRoles}
+                      canManageMembers={canManageMembers}
                       currentUserRole={currentUserRole}
                     />
                   )}

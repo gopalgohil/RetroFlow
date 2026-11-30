@@ -10,7 +10,7 @@ import { UserAvatar, StatusPill, Modal } from '@/components/ui';
 export interface TeamMembersListProps {
   project: Project;
   canManageProject?: boolean;
-  canChangeMemberRoles?: boolean;
+  canManageMembers?: boolean;
   onInviteClick: () => void;
   onProjectUpdated: (updated: Project) => void;
   currentUserRole?: string;
@@ -20,7 +20,7 @@ export interface TeamMembersListProps {
 export const TeamMembersList: React.FC<TeamMembersListProps> = ({
   project,
   canManageProject = false,
-  canChangeMemberRoles = false,
+  canManageMembers = false,
   onInviteClick,
   onProjectUpdated,
   currentUserRole,
@@ -168,7 +168,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
               <th className="px-6 py-3.5">Project Role</th>
               <th className="px-6 py-3.5">Status</th>
               <th className="px-6 py-3.5 text-right">Activity</th>
-              {canManageProject && (
+              {canManageMembers && (
                 <th className="px-6 py-3.5 text-right">Actions</th>
               )}
             </tr>
@@ -196,7 +196,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                 </td>
                 <td className="px-6 py-4 font-medium text-slate-500 dark:text-slate-400">{member.email}</td>
                 <td className="px-6 py-4">
-                  {canChangeMemberRoles ? (
+                  {canManageMembers ? (
                     (() => {
                       const isLeadMember = project.lead.email.toLowerCase() === member.email.toLowerCase();
                       const isManagerOrLead = member.role === 'Manager' || member.role === 'Project Lead';
@@ -264,7 +264,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                 <td className="px-6 py-4 text-right">
                   <span className="text-slate-400 dark:text-slate-500 text-[11px] font-mono">Synced</span>
                 </td>
-                {canManageProject && (
+                {canManageMembers && (
                   <td className="px-6 py-4 text-right">
                     {!isAdminUser && (project.lead.email.toLowerCase() === member.email.toLowerCase() || member.role === 'Manager' || member.role === 'Project Lead') ? (
                       <span
