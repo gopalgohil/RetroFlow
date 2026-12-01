@@ -518,7 +518,7 @@ export const RetroCardItem: React.FC<RetroCardItemProps> = memo(function RetroCa
             </div>
           )}
 
-          <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 pt-1.5 border-t border-slate-200/40 dark:border-white/[0.08] flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 gap-2">
+          <div className="pt-1.5 border-t border-slate-200/40 dark:border-white/[0.08] flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <div className="w-4 h-4 rounded-full bg-slate-200 dark:bg-[#141720] text-slate-700 dark:text-slate-300 flex items-center justify-center font-bold text-[8px] uppercase shrink-0">
                 {card.author ? card.author.slice(0, 2) : 'RF'}
