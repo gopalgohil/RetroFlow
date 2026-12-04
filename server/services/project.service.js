@@ -2221,7 +2221,7 @@ class ProjectService {
     }
 
     const newItems = items.map((item) => {
-      const itemStatus = ['todo', 'in_progress', 'done'].includes(item.status) ? item.status : 'todo';
+      const itemStatus = ['todo', 'in_progress', 'in_review', 'done'].includes(item.status) ? item.status : 'todo';
       const storyPointsNum = typeof item.storyPoints === 'number'
         ? item.storyPoints
         : (Number(item.storyPoints) || 3);
@@ -2952,8 +2952,8 @@ class ProjectService {
   }
 
   async updateActionItemStatus(itemId, status, currentUser = null) {
-    if (!['todo', 'in_progress', 'done'].includes(status)) {
-      throw new Error(`Invalid status "${status}". Allowed: todo, in_progress, done`);
+    if (!['todo', 'in_progress', 'in_review', 'done'].includes(status)) {
+      throw new Error(`Invalid status "${status}". Allowed: todo, in_progress, in_review, done`);
     }
 
     if (status === 'done' && currentUser) {

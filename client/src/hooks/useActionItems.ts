@@ -103,7 +103,7 @@ export function useActionItems({
   const handleStatusChange = useCallback(
     async (
       item: EnrichedActionItem,
-      newStatus: 'todo' | 'in_progress' | 'done'
+      newStatus: 'todo' | 'in_progress' | 'in_review' | 'done'
     ) => {
       if (item.status === newStatus || updatingItemId === item.id) return;
 
@@ -133,6 +133,7 @@ export function useActionItems({
         const statusLabels = {
           todo: 'To Do',
           in_progress: 'In Progress',
+          in_review: 'In Review',
           done: 'Completed',
         };
         notify(`Action item marked as ${statusLabels[newStatus]}`);
@@ -154,15 +155,18 @@ export function useActionItems({
 
   const handleCycleStatus = useCallback(
     (item: EnrichedActionItem) => {
-      const nextStatus: Record<string, 'todo' | 'in_progress' | 'done'> = canMarkDone
+      const nextStatus: Record<string, 'todo' | 'in_progress' | 'in_review' | 'done'> = canMarkDone
         ? {
             todo: 'in_progress',
-            in_progress: 'done',
+            in_progress: 'in_review',
+            in_review: 'done',
             done: 'todo',
           }
         : {
+            // Team members send finished work to review; a Manager then marks it Done.
             todo: 'in_progress',
-            in_progress: 'todo',
+            in_progress: 'in_review',
+            in_review: 'in_progress',
             done: 'todo',
           };
       handleStatusChange(item, nextStatus[item.status] || 'todo');
@@ -185,9 +189,10 @@ export function useActionItems({
     const total = projectScopedBaseItems.length;
     const todo = projectScopedBaseItems.filter((i) => i.status === 'todo').length;
     const inProgress = projectScopedBaseItems.filter((i) => i.status === 'in_progress').length;
+    const inReview = projectScopedBaseItems.filter((i) => i.status === 'in_review').length;
     const done = projectScopedBaseItems.filter((i) => i.status === 'done').length;
     const completionRate = total > 0 ? Math.round((done / total) * 100) : 0;
-    return { total, todo, inProgress, done, completionRate };
+    return { total, todo, inProgress, inReview, done, completionRate };
   }, [projectScopedBaseItems]);
 
   const statusCounts = useMemo(() => {
@@ -206,8 +211,9 @@ export function useActionItems({
     const total = source.length;
     const todo = source.filter((i) => i.status === 'todo').length;
     const inProgress = source.filter((i) => i.status === 'in_progress').length;
+    const inReview = source.filter((i) => i.status === 'in_review').length;
     const done = source.filter((i) => i.status === 'done').length;
-    return { total, todo, inProgress, done };
+    return { total, todo, inProgress, inReview, done };
   }, [debouncedSearch, items, projectScopedBaseItems, selectedProject, selectedPriority]);
 
   const projectOptions = useMemo(() => {

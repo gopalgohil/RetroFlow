@@ -296,7 +296,7 @@ export const RetrosTab: React.FC<RetrosTabProps> = ({
   const handleUpdateItemStatus = async (
     sprintId: string,
     itemId: string,
-    newStatus: 'todo' | 'in_progress' | 'done'
+    newStatus: 'todo' | 'in_progress' | 'in_review' | 'done'
   ) => {
     try {
       const updated = await ProjectApiService.updateSprintItemStatus(

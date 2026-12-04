@@ -2115,6 +2115,7 @@ class RetroService {
 
       const completedCount = actionCards.filter((c) => getEffectiveStatus(c) === 'done').length;
       const inProgressCount = actionCards.filter((c) => getEffectiveStatus(c) === 'in_progress').length;
+      const inReviewCount = actionCards.filter((c) => getEffectiveStatus(c) === 'in_review').length;
       const todoCount = actionCards.filter((c) => {
         const s = getEffectiveStatus(c);
         return s === 'todo' || (!s && s !== 'done');
@@ -2308,6 +2309,7 @@ class RetroService {
         totalTasks: actionCards.length,
         completedTasks: completedCount,
         inProgressTasks: inProgressCount,
+        inReviewTasks: inReviewCount,
         todoTasks: todoCount,
         pendingTasks: pendingCount,
         completionRate,

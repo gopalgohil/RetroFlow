@@ -216,8 +216,8 @@ export class ProjectApiService {
     projectId: string,
     sprintId: string,
     itemId: string,
-    statusOrPayload: 'todo' | 'in_progress' | 'done' | {
-      status?: 'todo' | 'in_progress' | 'done';
+    statusOrPayload: 'todo' | 'in_progress' | 'in_review' | 'done' | {
+      status?: 'todo' | 'in_progress' | 'in_review' | 'done';
       dueDate?: string | null;
       assignee?: { name: string; email?: string; avatar?: string } | null;
     }
@@ -522,7 +522,7 @@ export class ProjectApiService {
 
   static async updateActionItemStatus(
     itemId: string,
-    status: 'todo' | 'in_progress' | 'done',
+    status: 'todo' | 'in_progress' | 'in_review' | 'done',
     projectId?: string | null,
     sprintId?: string | null
   ): Promise<any> {

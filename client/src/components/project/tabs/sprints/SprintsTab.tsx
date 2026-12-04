@@ -290,7 +290,7 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
   const handleUpdateItemStatus = async (
     sprintId: string,
     itemId: string,
-    newStatus: 'todo' | 'in_progress' | 'done'
+    newStatus: 'todo' | 'in_progress' | 'in_review' | 'done'
   ) => {
     const updatedSprints = project.sprints.map((sp) => {
       if (sp.id === sprintId) {

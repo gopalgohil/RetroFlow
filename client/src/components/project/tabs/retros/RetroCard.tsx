@@ -36,7 +36,7 @@ export interface RetroCardProps {
   onUpdateItemStatus?: (
     sprintId: string,
     itemId: string,
-    newStatus: 'todo' | 'in_progress' | 'done'
+    newStatus: 'todo' | 'in_progress' | 'in_review' | 'done'
   ) => Promise<void>;
   onUpdateAssignee?: (
     sprintId: string,
@@ -212,7 +212,7 @@ export const RetroCard: React.FC<RetroCardProps> = ({
     }
   };
 
-  const handleStatusChange = async (itemId: string, newStatus: 'todo' | 'in_progress' | 'done') => {
+  const handleStatusChange = async (itemId: string, newStatus: 'todo' | 'in_progress' | 'in_review' | 'done') => {
     setOpenStatusItemId(null);
     if (!onUpdateItemStatus || !relatedSprintId) return;
     setUpdatingItemId(itemId);
@@ -537,6 +537,8 @@ export const RetroCard: React.FC<RetroCardProps> = ({
                               ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100/90'
                               : item.status === 'in_progress'
                               ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border-sky-300 dark:border-sky-800 hover:bg-sky-100/90'
+                              : item.status === 'in_review'
+                              ? 'bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-400 border-violet-300 dark:border-violet-800 hover:bg-violet-100/90'
                               : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800 hover:bg-amber-100/90'
                           }`}
                         >
@@ -545,6 +547,8 @@ export const RetroCard: React.FC<RetroCardProps> = ({
                               ? 'Done'
                               : item.status === 'in_progress'
                               ? 'In Progress'
+                              : item.status === 'in_review'
+                              ? 'In Review'
                               : 'To Do'}
                           </span>
                           <ChevronDown className="w-3 h-3 opacity-60" />
@@ -556,6 +560,8 @@ export const RetroCard: React.FC<RetroCardProps> = ({
                               ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
                               : item.status === 'in_progress'
                               ? 'bg-sky-100 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60'
+                              : item.status === 'in_review'
+                              ? 'bg-violet-100 dark:bg-violet-950/40 text-violet-800 dark:text-violet-300 border border-violet-200 dark:border-violet-800/60'
                               : 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60'
                           }`}
                         >
@@ -563,6 +569,8 @@ export const RetroCard: React.FC<RetroCardProps> = ({
                             ? 'DONE'
                             : item.status === 'in_progress'
                             ? 'IN PROGRESS'
+                            : item.status === 'in_review'
+                            ? 'IN REVIEW'
                             : 'TO DO'}
                         </span>
                       )}
@@ -588,7 +596,9 @@ export const RetroCard: React.FC<RetroCardProps> = ({
                               {[
                                 { id: 'todo', label: 'To Do' },
                                 { id: 'in_progress', label: 'In Progress' },
-                                { id: 'done', label: 'Done' },
+                                { id: 'in_review', label: 'In Review' },
+                                // Only roles with "Mark Done" may close an item; the server enforces it too.
+                                ...(canMarkDone ? [{ id: 'done', label: 'Done' }] : []),
                               ].map((opt) => {
                                 const isCurrent = (item.status || 'todo') === opt.id;
                                 return (
@@ -599,7 +609,7 @@ export const RetroCard: React.FC<RetroCardProps> = ({
                                       e.stopPropagation();
                                       handleStatusChange(
                                         item.id,
-                                        opt.id as 'todo' | 'in_progress' | 'done'
+                                        opt.id as 'todo' | 'in_progress' | 'in_review' | 'done'
                                       );
                                     }}
                                     className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left text-xs font-bold transition-colors cursor-pointer ${

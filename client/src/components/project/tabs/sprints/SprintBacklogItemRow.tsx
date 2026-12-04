@@ -26,7 +26,7 @@ interface SprintBacklogItemRowProps {
   onUpdateStatus: (
     sprintId: string,
     itemId: string,
-    newStatus: 'todo' | 'in_progress' | 'done'
+    newStatus: 'todo' | 'in_progress' | 'in_review' | 'done'
   ) => Promise<void>;
   onUpdateDueDate?: (
     sprintId: string,
@@ -329,10 +329,12 @@ export const SprintBacklogItemRow: React.FC<SprintBacklogItemRowProps> = React.m
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800'
                   : item.status === 'in_progress'
                   ? 'bg-[#88c958]/15 text-[#88c958] border-[#88c958]/30'
+                  : item.status === 'in_review'
+                  ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800'
                   : 'bg-slate-100 dark:bg-[#141720] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-white/[0.08]'
               }`}
             >
-              {item.status === 'done' ? '● DONE' : item.status === 'in_progress' ? '◑ IN PROGRESS' : '○ TO DO'}
+              {item.status === 'done' ? '● DONE' : item.status === 'in_progress' ? '◑ IN PROGRESS' : item.status === 'in_review' ? '◕ IN REVIEW' : '○ TO DO'}
             </div>
           ) : !canMarkDone && item.status === 'done' ? (
             <div
@@ -350,19 +352,21 @@ export const SprintBacklogItemRow: React.FC<SprintBacklogItemRowProps> = React.m
                   onUpdateStatus(
                     sprintId,
                     item.id,
-                    e.target.value as 'todo' | 'in_progress' | 'done'
+                    e.target.value as 'todo' | 'in_progress' | 'in_review' | 'done'
                   )
                 }
                 title={
                   canMarkDone
-                    ? 'Click to update ticket status (TODO ➔ IN PROGRESS ➔ DONE)'
-                    : 'Click to update status (TODO ➔ IN PROGRESS). Only Manager/Admin can mark Done.'
+                    ? 'Click to update ticket status (TODO ➔ IN PROGRESS ➔ IN REVIEW ➔ DONE)'
+                    : 'Click to update status (TODO ➔ IN PROGRESS ➔ IN REVIEW). A Manager/Admin reviews and marks it Done.'
                 }
                 className={`appearance-none pl-2.5 pr-7 py-1 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer border shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#88c958]/30 ${
                   item.status === 'done'
                     ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100/90'
                     : item.status === 'in_progress'
                     ? 'bg-[#88c958]/15 text-[#88c958] border-[#88c958]/30 hover:bg-[#88c958]/25'
+                    : item.status === 'in_review'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800 hover:bg-amber-100/90'
                     : 'bg-slate-100 dark:bg-[#141720] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-white/[0.08] hover:bg-slate-200/80 dark:hover:bg-white/[0.05]'
                 }`}
               >
@@ -371,6 +375,9 @@ export const SprintBacklogItemRow: React.FC<SprintBacklogItemRowProps> = React.m
                 </option>
                 <option value="in_progress" className="text-[#88c958] bg-white dark:bg-[#0e1015] font-bold py-1">
                   ◑ IN PROGRESS
+                </option>
+                <option value="in_review" className="text-amber-700 dark:text-amber-400 bg-white dark:bg-[#0e1015] font-bold py-1">
+                  ◕ IN REVIEW
                 </option>
                 {canMarkDone && (
                   <option value="done" className="text-emerald-700 dark:text-emerald-400 bg-white dark:bg-[#0e1015] font-bold py-1">

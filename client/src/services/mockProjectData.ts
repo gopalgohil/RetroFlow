@@ -266,7 +266,7 @@ export class ProjectDataService {
     projectId: string,
     sprintId: string,
     itemId: string,
-    status: 'todo' | 'in_progress' | 'done'
+    status: 'todo' | 'in_progress' | 'in_review' | 'done'
   ): Project | null {
     const projects = this.getStoredProjects();
     const projIndex = projects.findIndex((p) => p.id === projectId);

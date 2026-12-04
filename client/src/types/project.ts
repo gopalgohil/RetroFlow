@@ -29,7 +29,7 @@ export interface BacklogItem {
   description?: string;
   type: 'story' | 'task' | 'bug' | 'action_item';
   priority: 'low' | 'medium' | 'high' | 'critical';
-  status: 'todo' | 'in_progress' | 'done';
+  status: 'todo' | 'in_progress' | 'in_review' | 'done';
   dueDate?: string | null;
   storyPoints?: number;
   assignee?: {

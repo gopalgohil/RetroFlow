@@ -14,7 +14,7 @@ export interface RetroAssignee {
 export interface RetroActionItemDetail {
   id: string;
   text: string;
-  status: 'todo' | 'in_progress' | 'done' | string;
+  status: 'todo' | 'in_progress' | 'in_review' | 'done' | string;
   assignedToName: string | null;
   assignedToEmail: string | null;
   assignedDate: string | null;
@@ -45,6 +45,7 @@ export interface RetroTrendItem {
   totalTasks?: number;
   completedTasks?: number;
   inProgressTasks?: number;
+  inReviewTasks?: number;
   todoTasks?: number;
   pendingTasks?: number;
   completionRate?: number;

@@ -261,8 +261,12 @@ export const AnalyticsRetroActionTable: React.FC<AnalyticsRetroActionTableProps>
               paginatedRetros.map((retro) => {
                 const actionItems = retro.actionItems || [];
                 const completed = retro.completedTasks ?? actionItems.filter((i) => i.status === 'done').length;
-                const inProgress = retro.inProgressTasks ?? actionItems.filter((i) => i.status === 'in_progress').length;
-                const todo = retro.todoTasks ?? actionItems.filter((i) => i.status !== 'done' && i.status !== 'in_progress').length;
+                // "In Progress" here covers active work, including items waiting for review.
+                const inProgress =
+                  retro.inProgressTasks !== undefined
+                    ? retro.inProgressTasks + (retro.inReviewTasks ?? 0)
+                    : actionItems.filter((i) => i.status === 'in_progress' || i.status === 'in_review').length;
+                const todo = retro.todoTasks ?? actionItems.filter((i) => i.status !== 'done' && i.status !== 'in_progress' && i.status !== 'in_review').length;
                 const total = retro.totalTasks ?? retro.actionItemsCount ?? (completed + inProgress + todo);
                 const hasItems = total > 0;
                 const isExpanded = hasItems && expandedRetroIds.has(retro.id);
@@ -485,15 +489,16 @@ export const AnalyticsRetroActionTable: React.FC<AnalyticsRetroActionTableProps>
                                     const isOverdueB = !isDoneB && b.dueDate && new Date(b.dueDate).getTime() < now;
                                     if (isOverdueA !== isOverdueB) return isOverdueA ? -1 : 1;
 
-                                    const isInProgA = a.status === 'in_progress';
-                                    const isInProgB = b.status === 'in_progress';
+                                    const isInProgA = a.status === 'in_progress' || a.status === 'in_review';
+                                    const isInProgB = b.status === 'in_progress' || b.status === 'in_review';
                                     if (isInProgA !== isInProgB) return isInProgA ? -1 : 1;
 
                                     return 0;
                                   })
                                   .map((item) => {
                                     const isDone = item.status === 'done';
-                                    const isInProgress = item.status === 'in_progress';
+                                    const isInReview = item.status === 'in_review';
+                                    const isInProgress = item.status === 'in_progress' || isInReview;
                                     const isOverdue =
                                       !isDone &&
                                       item.dueDate &&
@@ -610,7 +615,7 @@ export const AnalyticsRetroActionTable: React.FC<AnalyticsRetroActionTableProps>
                                                 : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/40'
                                             }`}
                                           >
-                                            {isDone ? 'Done' : isInProgress ? 'In Progress' : isOverdue ? 'Overdue' : 'To Do'}
+                                            {isDone ? 'Done' : isInReview ? 'In Review' : isInProgress ? 'In Progress' : isOverdue ? 'Overdue' : 'To Do'}
                                           </span>
                                         </div>
                                       </div>

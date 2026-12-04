@@ -17,12 +17,14 @@ interface ActionItemsFiltersProps {
     total: number;
     todo: number;
     inProgress: number;
+    inReview: number;
     done: number;
   };
   statusCounts?: {
     total: number;
     todo: number;
     inProgress: number;
+    inReview: number;
     done: number;
   };
   hasActiveFilters: boolean;
@@ -265,6 +267,7 @@ export const ActionItemsFilters: React.FC<ActionItemsFiltersProps> = React.memo(
           { id: 'all', label: 'All Items', count: counts.total },
           { id: 'todo', label: 'To Do', count: counts.todo },
           { id: 'in_progress', label: 'In Progress', count: counts.inProgress },
+          { id: 'in_review', label: 'In Review', count: counts.inReview },
           { id: 'done', label: 'Done', count: counts.done },
         ].map((tab) => {
           const isActive = selectedStatus === tab.id;

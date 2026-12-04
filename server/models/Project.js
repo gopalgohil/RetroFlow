@@ -36,7 +36,7 @@ const backlogItemSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['todo', 'in_progress', 'done'],
+      enum: ['todo', 'in_progress', 'in_review', 'done'],
       default: 'todo',
     },
     dueDate: {

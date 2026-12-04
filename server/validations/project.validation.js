@@ -101,7 +101,7 @@ export const exportActionItemsSchema = z.object({
 
 export const updateSprintItemStatusSchema = z
   .object({
-    status: z.enum(['todo', 'in_progress', 'done']).optional(),
+    status: z.enum(['todo', 'in_progress', 'in_review', 'done']).optional(),
     dueDate: z.string().nullable().optional(),
     assignee: z
       .object({

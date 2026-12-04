@@ -27,7 +27,7 @@ export interface SprintBacklogDrawerProps {
   onUpdateItemStatus: (
     sprintId: string,
     itemId: string,
-    newStatus: 'todo' | 'in_progress' | 'done'
+    newStatus: 'todo' | 'in_progress' | 'in_review' | 'done'
   ) => Promise<void>;
   onUpdateDueDate?: (
     sprintId: string,

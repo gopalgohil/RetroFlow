@@ -10,6 +10,7 @@ interface ActionItemsMetricsProps {
     total: number;
     todo: number;
     inProgress: number;
+    inReview: number;
     done: number;
     completionRate: number;
   };

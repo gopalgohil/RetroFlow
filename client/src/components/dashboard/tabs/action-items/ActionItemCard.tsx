@@ -8,7 +8,7 @@ import { EnrichedActionItem } from '@/types/project';
 interface ActionItemCardProps {
   item: EnrichedActionItem;
   isUpdating: boolean;
-  onStatusChange: (item: EnrichedActionItem, status: 'todo' | 'in_progress' | 'done') => void;
+  onStatusChange: (item: EnrichedActionItem, status: 'todo' | 'in_progress' | 'in_review' | 'done') => void;
   canMarkDone?: boolean;
 }
 
@@ -77,6 +77,7 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
 }) => {
   const isDone = item.status === 'done';
   const isInProgress = item.status === 'in_progress';
+  const isInReview = item.status === 'in_review';
 
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   const statusRef = useRef<HTMLDivElement>(null);
@@ -329,6 +330,8 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/60'
                 : isInProgress
                 ? 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30 hover:bg-sky-100 dark:hover:bg-sky-950/60'
+                : isInReview
+                ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 hover:bg-amber-100 dark:hover:bg-amber-950/60'
                 : 'bg-white dark:bg-[#12151c] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-[#181b24]'
             }`}
             title={
@@ -340,10 +343,10 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
             <span className="inline-flex items-center gap-1.5">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isDone ? 'bg-emerald-500' : isInProgress ? 'bg-sky-500' : 'bg-slate-400'
+                  isDone ? 'bg-emerald-500' : isInProgress ? 'bg-sky-500' : isInReview ? 'bg-amber-500' : 'bg-slate-400'
                 }`}
               />
-              {isDone ? 'Done' : isInProgress ? 'In Progress' : 'To Do'}
+              {isDone ? 'Done' : isInProgress ? 'In Progress' : isInReview ? 'In Review' : 'To Do'}
             </span>
             <ChevronDown
               className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
@@ -360,6 +363,7 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
               {[
                 { value: 'todo' as const, label: 'To Do' },
                 { value: 'in_progress' as const, label: 'In Progress' },
+                { value: 'in_review' as const, label: 'In Review' },
                 ...(canMarkDone ? [{ value: 'done' as const, label: 'Done' }] : []),
               ].map((s) => {
                 const isSelected = item.status === s.value;
