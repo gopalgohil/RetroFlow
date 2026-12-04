@@ -4,6 +4,7 @@ import RetroBoard from '../models/RetroBoard.js';
 import Project from '../models/Project.js';
 import User from '../models/User.js';
 import projectService from '../services/project.service.js';
+import permissionService from '../services/permission.service.js';
 import retroService from '../services/retro.service.js';
 import { isSuperAdmin } from '../config/admin.config.js';
 import { verifyToken } from '../utils/token.js';
@@ -111,18 +112,19 @@ export function initRetroSocket(io) {
           if (decoded && isAllowedCompanyEmail(decoded.email)) {
             const email = (decoded.email || '').toLowerCase().trim();
             let userName = decoded.name;
-            if (!userName || (email && userName === email.split('@')[0])) {
-              const u = await User.findOne(
-                decoded.id ? { _id: decoded.id } : { email }
-              ).select('name email role projectRole').lean();
-              if (u?.name) userName = u.name;
-            }
+            // Load the current role from the DB so permission checks use fresh data, not the token.
+            const u = await User.findOne(
+              decoded.id ? { _id: decoded.id } : { email }
+            ).select('name email role projectRole status isApproved').lean();
+            if ((!userName || (email && userName === email.split('@')[0])) && u?.name) userName = u.name;
             socket.user = {
               id: decoded.id || decoded._id,
               name: userName || (email ? email.split('@')[0] : 'Teammate'),
               email,
-              role: decoded.role || 'member',
-              projectRole: decoded.projectRole || null,
+              role: u?.role || decoded.role || 'member',
+              projectRole: u?.projectRole || decoded.projectRole || null,
+              status: u?.status,
+              isApproved: u?.isApproved,
               isGuest: Boolean(decoded.isGuest),
             };
           }
@@ -158,12 +160,15 @@ export function initRetroSocket(io) {
             if (socket.user?.name && (!userName || userName === email.split('@')[0])) {
               userName = socket.user.name;
             }
+            const sameUser = socket.user && socket.user.email === email;
             return {
               id: decoded.id || decoded._id,
               name: userName || (email ? email.split('@')[0] : 'Teammate'),
               email,
-              role: decoded.role || 'member',
-              projectRole: decoded.projectRole || null,
+              role: (sameUser && socket.user.role) || decoded.role || 'member',
+              projectRole: (sameUser && socket.user.projectRole) || decoded.projectRole || null,
+              status: sameUser ? socket.user.status : undefined,
+              isApproved: sameUser ? socket.user.isApproved : undefined,
               isGuest: Boolean(decoded.isGuest),
             };
           }
@@ -312,6 +317,15 @@ export function initRetroSocket(io) {
           }
           return;
         }
+        const boardForCheck = await RetroBoard.findOne(
+          { shareToken },
+          'projectId projectKey shareToken createdBy'
+        ).lean();
+        if (boardForCheck && !(await checkBoardPermission(boardForCheck, authUser, 'cards.create'))) {
+          if (callback) callback({ error: 'Permission denied: Your role cannot add cards.' });
+          return;
+        }
+
         let authorName = (authUser.name || 'Developer').trim();
         const authorEmail = authUser.email.toLowerCase().trim();
 
@@ -396,18 +410,23 @@ export function initRetroSocket(io) {
           Boolean(userEmail && targetEmail && userEmail === targetEmail) ||
           Boolean(!targetEmail && targetAuthor && userName && userName === targetAuthor);
 
-        const isManagerOrAdmin = checkAdminOrManager(existingBoard, authUser);
-
-        if (text !== undefined && !isAuthor && !isManagerOrAdmin) {
-          if (callback) {
-            callback({ error: 'Permission denied: Only the original author or manager can edit this feedback.' });
+        if (text !== undefined) {
+          const canEdit = await checkBoardPermission(existingBoard, authUser, isAuthor ? 'cards.update' : 'cards.edit_others');
+          if (!canEdit) {
+            if (callback) {
+              callback({
+                error: isAuthor
+                  ? 'Permission denied: Your role cannot edit cards.'
+                  : "Permission denied: Your role cannot edit other people's cards.",
+              });
+            }
+            return;
           }
-          return;
         }
 
-        if (assignedTo !== undefined && !isManagerOrAdmin) {
+        if (assignedTo !== undefined && !(await checkBoardPermission(existingBoard, authUser, 'cards.assign'))) {
           if (callback) {
-            callback({ error: 'Permission denied: Only managers can reassign action items.' });
+            callback({ error: 'Permission denied: Your role cannot assign action items.' });
           }
           return;
         }
@@ -543,29 +562,34 @@ export function initRetroSocket(io) {
         }
       }
 
-      const linkedProject = (board?.projectId && typeof board.projectId === 'object')
-        ? board.projectId
-        : ((board?.project && typeof board.project === 'object') ? board.project : null);
+      return false;
+    }
 
-      if (linkedProject) {
-        const leadEmail = (linkedProject.lead?.email || '').toLowerCase().trim();
-        if (leadEmail && leadEmail === requesterEmail) {
-          return true;
-        }
-        if (Array.isArray(linkedProject.members)) {
-          const member = linkedProject.members.find(
-            (m) => (m.email || '').toLowerCase().trim() === requesterEmail
-          );
-          if (member) {
-            const mRole = (member.role || '').toLowerCase().trim();
-            if (mRole === 'manager' || mRole.includes('lead') || mRole.includes('manager')) {
-              return true;
-            }
-          }
+    // Dynamic permission check for a retro board action (keys from the Roles & Permissions matrix).
+    // Workspace Admins and the board's creator always pass; everyone else needs the permission
+    // in the board's project (or their workspace role if they are not a project member).
+    async function checkBoardPermission(board, requester, key) {
+      if (!requester) return false;
+      // Re-read the role so granting/removing Admin or changing roles applies without reconnecting.
+      if (requester.email) {
+        const fresh = await User.findOne(
+          { email: requester.email.toLowerCase().trim() },
+          'role projectRole status isApproved'
+        ).lean();
+        if (fresh) {
+          requester = {
+            ...requester,
+            role: fresh.role,
+            projectRole: fresh.projectRole,
+            status: fresh.status,
+            isApproved: fresh.isApproved,
+          };
         }
       }
-
-      return false;
+      if (checkAdminOrManager(board, requester)) return true;
+      await attachLinkedProject(board);
+      const linkedProject = board?.projectId && typeof board.projectId === 'object' ? board.projectId : null;
+      return permissionService.hasBoardPermission(linkedProject, requester, key);
     }
 
     function checkCanAccessRetro(board, linkedProj, user) {
@@ -649,7 +673,7 @@ export function initRetroSocket(io) {
         }
         await attachLinkedProject(board);
 
-        if (!checkAdminOrManager(board, requester)) {
+        if (!(await checkBoardPermission(board, requester, 'cards.move'))) {
           console.warn(
             `[Socket Security] Unauthorized cross-question card move blocked for user ${
               requester?.email || requester?.name || 'anonymous'
@@ -657,7 +681,7 @@ export function initRetroSocket(io) {
           );
           if (callback) {
             callback({
-              error: 'Permission denied: Only Admin and Manager can move cards between questions.',
+              error: 'Permission denied: Your role cannot move cards between questions.',
             });
           }
           return;
@@ -724,7 +748,7 @@ export function initRetroSocket(io) {
         }
         await attachLinkedProject(board);
 
-        if (!checkAdminOrManager(board, requester)) {
+        if (!(await checkBoardPermission(board, requester, 'cards.move'))) {
           console.warn(
             `[Socket Security] Unauthorized cards reorder blocked for user ${
               requester?.email || requester?.name || 'anonymous'
@@ -732,7 +756,7 @@ export function initRetroSocket(io) {
           );
           if (callback) {
             callback({
-              error: 'Permission denied: Only Admin and Manager can reorder cards.',
+              error: 'Permission denied: Your role cannot reorder cards.',
             });
           }
           return;
@@ -789,16 +813,17 @@ export function initRetroSocket(io) {
           Boolean(userEmail && targetEmail && userEmail === targetEmail) ||
           Boolean(targetAuthor && userName && userName === targetAuthor);
 
-        const isPrivileged = checkAdminOrManager(board, authUser);
+        const isPrivileged = await checkBoardPermission(board, authUser, 'cards.delete_others');
+        const canDeleteOwn = isAuthor && (await checkBoardPermission(board, authUser, 'cards.delete'));
 
-        if (!isAuthor && !isPrivileged) {
+        if (!isPrivileged && !canDeleteOwn) {
           console.warn(
             `[Socket Security] Unauthorized card deletion attempt on card ${cardId} by ${
               authUser.email || authUser.name
             }`
           );
           if (callback) {
-            callback({ error: 'Permission denied: Only the original author or team manager can delete this card.' });
+            callback({ error: 'Permission denied: Your role cannot delete this card.' });
           }
           return;
         }
@@ -949,7 +974,7 @@ export function initRetroSocket(io) {
         }
 
         const requester = getAuthenticatedUser(payload);
-        if (!checkAdminOrManager(board, requester)) {
+        if (!(await checkBoardPermission(board, requester, 'retros.end_session'))) {
           console.warn(
             `[Socket Security] Unauthorized session:end attempt blocked for user ${
               requester?.email || requester?.name || 'unknown'
@@ -957,7 +982,7 @@ export function initRetroSocket(io) {
           );
           if (callback) {
             callback({
-              error: 'Permission denied: Only Project Lead, Managers, or Workspace Admins can end the session.',
+              error: 'Permission denied: Your role cannot end this session.',
             });
           }
           return;
@@ -1023,7 +1048,7 @@ export function initRetroSocket(io) {
         }
 
         const requester = getAuthenticatedUser(payload);
-        if (!checkAdminOrManager(board, requester)) {
+        if (!(await checkBoardPermission(board, requester, 'retros.end_session'))) {
           console.warn(
             `[Socket Security] Unauthorized session:reopen attempt blocked for user ${
               requester?.email || requester?.name || 'unknown'
@@ -1031,7 +1056,7 @@ export function initRetroSocket(io) {
           );
           if (callback) {
             callback({
-              error: 'Permission denied: Only Project Lead, Managers, or Workspace Admins can reopen the session.',
+              error: 'Permission denied: Your role cannot reopen this session.',
             });
           }
           return;

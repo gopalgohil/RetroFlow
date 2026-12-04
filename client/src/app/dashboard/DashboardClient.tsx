@@ -13,6 +13,7 @@ import {
   ActionItemsTab,
   MembersTab,
   AnalyticsTab,
+  RolesTab,
   WelcomeToast,
   WaitingForApprovalView,
   RejectedView,
@@ -106,6 +107,8 @@ function DashboardContent({ initialUser, initialProject }: DashboardClientProps)
   const userProjectRole = (activeUser as any).projectRole;
 
   const isAdmin = Boolean(userRole === 'admin');
+  const superAdminFlag = (activeUser as { isSuperAdmin?: boolean }).isSuperAdmin;
+  const isSuperAdmin = Boolean(isAdmin && superAdminFlag);
 
   const isManager = Boolean(
     isAdmin ||
@@ -132,11 +135,50 @@ function DashboardContent({ initialUser, initialProject }: DashboardClientProps)
     )
   );
 
-  const canCreateProject = isAdmin || isManager;
-  const canManageSessions = isAdmin || isManager || isProjectLead;
-  const canViewMembers = (isAdmin || isManager) && !isProjectLead && !isDevOrQAOrDevOps;
+  // Dynamic permissions (workspace role + all project roles), sent by the server on login and /auth/me.
+  const userPermissions = (activeUser as { permissions?: string[] }).permissions;
+  const can = (key: string, fallback: boolean) =>
+    Boolean(isAdmin || (Array.isArray(userPermissions) ? userPermissions.includes(key) : fallback));
+
+  const legacyCanViewMembers = (isAdmin || isManager) && !isProjectLead && !isDevOrQAOrDevOps;
+  const canCreateProject = can('projects.create', isAdmin || isManager);
+  const canManageSessions = ['retros.create', 'retros.update', 'retros.delete'].some((k) =>
+    can(k, isAdmin || isManager || isProjectLead)
+  );
+  const canViewMembers = legacyCanViewMembers;
+  const canViewAnalytics = can('analytics.view', legacyCanViewMembers);
 
   const [openActionItemsCount, setOpenActionItemsCount] = useState(0);
+
+  // Refresh the user's permissions on every dashboard load, so changes made on the
+  // Roles & Permissions page apply without logging out.
+  const isApprovedUser = Boolean((activeUser as { isApproved?: boolean }).isApproved || isAdmin);
+  useEffect(() => {
+    if (!isApprovedUser) return;
+    let cancelled = false;
+    api
+      .get(ENDPOINTS.AUTH.ME)
+      .then((res) => {
+        if (cancelled || !res?.data) return;
+        const fresh = {
+          // Role can change while signed in (e.g. Admin access granted/removed by the Super Admin).
+          ...(res.data.role ? { role: res.data.role } : {}),
+          ...(res.data.projectRole ? { projectRole: res.data.projectRole } : {}),
+          isSuperAdmin: Boolean(res.data.isSuperAdmin),
+          permissions: Array.isArray(res.data.permissions) ? res.data.permissions : undefined,
+        };
+        setCurrentUser((prev) => ({ ...(prev || activeUser), ...fresh }));
+        try {
+          const saved = JSON.parse(localStorage.getItem('retroflow_user') || '{}');
+          localStorage.setItem('retroflow_user', JSON.stringify({ ...saved, ...fresh }));
+        } catch {}
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isApprovedUser]);
 
   const handleActionItemsCountChange = useCallback((count: number) => {
     setOpenActionItemsCount((prev) => (prev === count ? prev : count));
@@ -376,7 +418,9 @@ function DashboardContent({ initialUser, initialProject }: DashboardClientProps)
         openActionItemsCount={openActionItemsCount}
         user={activeUser}
         isAdmin={isAdmin}
+        isSuperAdmin={isSuperAdmin}
         canViewMembers={canViewMembers}
+        canViewAnalytics={canViewAnalytics}
         onLogout={handleLogout}
         isOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
@@ -458,6 +502,7 @@ function DashboardContent({ initialUser, initialProject }: DashboardClientProps)
                     onRejectMember={rejectMember}
                     currentEmail={activeUser.email}
                     isAdmin={isAdmin}
+                    isSuperAdmin={isSuperAdmin}
                   />
                 ) : (
                   <div className="p-12 rounded-3xl bg-white border border-slate-200/80 text-center space-y-4 max-w-md mx-auto shadow-xs">
@@ -481,8 +526,33 @@ function DashboardContent({ initialUser, initialProject }: DashboardClientProps)
                 )
               )}
 
+              {activeTab === 'roles' && (
+                isAdmin ? (
+                  <RolesTab />
+                ) : (
+                  <div className="p-12 rounded-3xl bg-white dark:bg-[#0e1015] border border-slate-200/80 dark:border-white/[0.08] text-center space-y-4 max-w-md mx-auto shadow-xs">
+                    <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center font-bold text-2xl mx-auto shadow-2xs">
+                      🛡️
+                    </div>
+                    <div className="space-y-1.5">
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">Access Restricted</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Roles & Permissions is reserved for Workspace Admins.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => switchTab('projects')}
+                      className="py-2.5 px-4 rounded-xl bg-[#5cb028] hover:bg-[#4e9921] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                    >
+                      Go to My Projects
+                    </button>
+                  </div>
+                )
+              )}
+
               {activeTab === 'analytics' && (
-                canViewMembers ? (
+                canViewAnalytics ? (
                   <AnalyticsTab
                     user={activeUser}
                     isAdmin={isAdmin}

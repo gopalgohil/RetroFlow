@@ -139,9 +139,18 @@ const startServer = async () => {
     console.warn('[Migration] Sprint status update note:', migErr.message);
   }
 
+  // One-time data cleanup for SFT: drop the stale merged action item left by the old export bug
+  // (it matches no retro card; a correct copy exists). Idempotent. Remove once it has run on prod.
+  try {
+    const { removeOrphanDuplicateActionItems } = await import('./services/repairActionItems.service.js');
+    await removeOrphanDuplicateActionItems('SFT', { apply: true });
+  } catch (cleanupErr) {
+    console.warn('[Cleanup] Action item cleanup failed:', cleanupErr.message);
+  }
+
   cronService.initMonthlyRetroCron(io);
 
-  server = httpServer.listen(PORT, () => {
+  server =httpServer.listen(PORT, () => {
     console.log(`\n======================================================`);
     console.log(` 🚀 RetroFlow Enterprise API Server Operational`);
     console.log(` 📡 Port: ${PORT}`);

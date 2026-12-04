@@ -33,6 +33,8 @@ export interface StickyCard extends RetroCard {
 }
 
 export interface RetroBoard {
+  /** Effective permission keys of the current user on this board (sent by the server). */
+  myPermissions?: string[];
   _id: string;
   title: string;
   description?: string;

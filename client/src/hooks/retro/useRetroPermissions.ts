@@ -23,7 +23,22 @@ export function useRetroPermissions({
   verifiedGuestEmail,
   retro,
 }: UseRetroPermissionsParams) {
-  const canExportToSprint = useMemo(() => {
+  // Dynamic permissions from the Roles & Permissions matrix (sent with the board).
+  // When absent (older cached data), the legacy role rules below are used.
+  const boardPerms = retro?.myPermissions;
+  const hasDynamic = Array.isArray(boardPerms);
+  const hasPerm = useCallback((key: string) => Boolean(boardPerms?.includes(key)), [boardPerms]);
+
+  const isBoardCreator = useMemo(() => {
+    if (!currentUser || !retro?.createdBy) return false;
+    if (typeof retro.createdBy === 'object') {
+      const creator = retro.createdBy as { _id?: string; email?: string };
+      return creator._id === currentUser.id || (!!creator.email && creator.email === currentUser.email);
+    }
+    return String(retro.createdBy) === String(currentUser.id);
+  }, [currentUser, retro?.createdBy]);
+
+  const legacyCanExportToSprint = useMemo(() => {
     if (!currentUser) return false;
     const role = (currentUser.role || '').toLowerCase().trim();
     const email = (currentUser.email || '').toLowerCase().trim();
@@ -73,7 +88,14 @@ export function useRetroPermissions({
     return false;
   }, [currentUser, retro?.createdBy, retro?.project]);
 
-  const isFacilitator = canExportToSprint;
+  const canExportToSprint = hasDynamic
+    ? Boolean(currentUser) && (isBoardCreator || hasPerm('action_items.export'))
+    : legacyCanExportToSprint;
+
+  // Facilitator = can run the session (end / reopen) and manage everyone's cards.
+  const isFacilitator = hasDynamic
+    ? Boolean(currentUser) && (isBoardCreator || hasPerm('retros.end_session'))
+    : legacyCanExportToSprint;
 
   const isGuest = useMemo(() => {
     if (currentUser?.isGuest) return true;
@@ -127,6 +149,7 @@ export function useRetroPermissions({
 
   const canMoveCrossColumn = useMemo(() => {
     if (!currentUser) return false;
+    if (hasDynamic) return isBoardCreator || hasPerm('cards.move');
     const wsRole = (currentUser.role || '').toLowerCase().trim();
     const projRole = (currentUser.projectRole || '').toLowerCase().trim();
     const effective = (effectiveUserRole || '').toLowerCase().trim();
@@ -152,7 +175,7 @@ export function useRetroPermissions({
     if (canExportToSprint) return true;
 
     return false;
-  }, [currentUser, effectiveUserRole, canExportToSprint]);
+  }, [currentUser, effectiveUserRole, canExportToSprint, hasDynamic, isBoardCreator, hasPerm]);
 
   const isAuthorOfCard = useCallback(
     (card: StickyCard) => {
@@ -176,16 +199,21 @@ export function useRetroPermissions({
   );
 
   const canEditCard = useCallback(
-    (card: StickyCard) => isAuthorOfCard(card),
-    [isAuthorOfCard]
+    (card: StickyCard) => {
+      if (!hasDynamic) return isAuthorOfCard(card);
+      if (isAuthorOfCard(card)) return isBoardCreator || hasPerm('cards.update');
+      return isBoardCreator || hasPerm('cards.edit_others');
+    },
+    [isAuthorOfCard, hasDynamic, isBoardCreator, hasPerm]
   );
 
   const canDeleteCard = useCallback(
     (card: StickyCard) => {
-      if (isFacilitator) return true;
-      return isAuthorOfCard(card);
+      if (!hasDynamic) return isFacilitator || isAuthorOfCard(card);
+      if (isBoardCreator || hasPerm('cards.delete_others')) return true;
+      return isAuthorOfCard(card) && hasPerm('cards.delete');
     },
-    [isFacilitator, isAuthorOfCard]
+    [isFacilitator, isAuthorOfCard, hasDynamic, isBoardCreator, hasPerm]
   );
 
   const canManageCard = canDeleteCard;

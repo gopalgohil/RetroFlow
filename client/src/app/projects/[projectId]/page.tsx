@@ -258,9 +258,11 @@ function ProjectDetailContent() {
       });
   };
 
-  const handleProjectUpdated = (up: Project) => {
-    if (!up) return;
-    setProject({ ...up });
+  const handleProjectUpdated = (incoming: Project) => {
+    if (!incoming) return;
+    // Mutation responses don't include myPermissions; keep the ones we already have.
+    const up: Project = { ...incoming, myPermissions: incoming.myPermissions ?? project?.myPermissions };
+    setProject(up);
     try {
       sessionStorage.setItem(`retroflow_cached_project_${up.id}`, JSON.stringify(up));
       if (up.key) {
@@ -533,15 +535,30 @@ function ProjectDetailContent() {
     )
   );
 
-  const canShare = Boolean(isClientMounted && (isWorkspaceAdmin || isManager || isProjectLead) && !isDevOrQAOrDevOps);
+  // Dynamic permissions: the server sends this user's effective permission keys for this project
+  // (from the Roles & Permissions matrix). Older cached project data falls back to the role rules.
+  const myPermissions = project?.myPermissions;
+  const can = (key: string, fallback: boolean) =>
+    Boolean(isWorkspaceAdmin || (Array.isArray(myPermissions) ? myPermissions.includes(key) : fallback));
 
-  const canDeleteProject = Boolean(isWorkspaceAdmin || isManager);
+  const legacyLeadOrManager = Boolean((isWorkspaceAdmin || isManager || isProjectLead) && !isDevOrQAOrDevOps);
+  const legacyManager = Boolean(isWorkspaceAdmin || isManager);
 
-  const canCreateRetro = Boolean((isWorkspaceAdmin || isManager || isProjectLead) && !isDevOrQAOrDevOps);
-
-  const canManageProject = Boolean(isWorkspaceAdmin || isManager || isProjectLead);
-
-  const canManageMembers = Boolean(isWorkspaceAdmin || isManager);
+  const canManageRetros =
+    isClientMounted &&
+    ['retros.create', 'retros.update', 'retros.delete', 'retros.share'].some((k) => can(k, legacyLeadOrManager));
+  const canManageSprints = ['sprints.create', 'sprints.update', 'sprints.start', 'sprints.complete', 'action_items.delete'].some((k) =>
+    can(k, legacyLeadOrManager)
+  );
+  const canDeleteSprint = can('sprints.delete', legacyManager);
+  const canMarkDone = can('action_items.mark_done', legacyManager);
+  const canEditSettings = can('projects.update', legacyLeadOrManager);
+  const canArchiveProject = can('projects.archive', legacyManager);
+  const canDeleteProject = can('projects.delete', legacyManager);
+  const canAddMembers = can('members.create', legacyLeadOrManager);
+  const canRemoveMembers = can('members.delete', legacyManager);
+  const canManageMembers = can('members.change_role', legacyManager);
+  const canManageProject = canEditSettings || canAddMembers || canRemoveMembers || canManageMembers;
 
   const initials = activeUser.name
     ? activeUser.name
@@ -885,8 +902,9 @@ function ProjectDetailContent() {
                     <SprintsTab
                       project={project}
                       onProjectUpdated={handleProjectUpdated}
-                      canManageProject={canManageProject}
-                      canMarkDone={Boolean(isWorkspaceAdmin || isManager)}
+                      canManageProject={canManageSprints}
+                      canMarkDone={canMarkDone}
+                      canDeleteSprint={canDeleteSprint}
                       currentUser={activeUser}
                     />
                   )}
@@ -896,8 +914,8 @@ function ProjectDetailContent() {
                       project={project}
                       onCreateRetroClick={() => setIsCreateRetroOpen(true)}
                       onProjectUpdated={handleProjectUpdated}
-                      canManageProject={canShare}
-                      canMarkDone={Boolean(isWorkspaceAdmin || isManager)}
+                      canManageProject={canManageRetros}
+                      canMarkDone={canMarkDone}
                       currentUser={activeUser}
                     />
                   )}
@@ -907,7 +925,11 @@ function ProjectDetailContent() {
                       project={project}
                       onProjectUpdated={handleProjectUpdated}
                       canManageProject={canManageProject}
+                      canEditSettings={canEditSettings}
+                      canArchiveProject={canArchiveProject}
                       canDeleteProject={canDeleteProject}
+                      canAddMembers={canAddMembers}
+                      canRemoveMembers={canRemoveMembers}
                       canManageMembers={canManageMembers}
                       currentUserRole={currentUserRole}
                     />

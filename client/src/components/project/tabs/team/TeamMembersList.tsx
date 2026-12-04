@@ -11,6 +11,7 @@ export interface TeamMembersListProps {
   project: Project;
   canManageProject?: boolean;
   canManageMembers?: boolean;
+  canRemoveMembers?: boolean;
   onInviteClick: () => void;
   onProjectUpdated: (updated: Project) => void;
   currentUserRole?: string;
@@ -21,6 +22,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
   project,
   canManageProject = false,
   canManageMembers = false,
+  canRemoveMembers,
   onInviteClick,
   onProjectUpdated,
   currentUserRole,
@@ -149,7 +151,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
               <th className="px-6 py-3.5">Project Role</th>
               <th className="px-6 py-3.5">Status</th>
               <th className="px-6 py-3.5 text-right">Activity</th>
-              {canManageMembers && (
+              {(canRemoveMembers ?? canManageMembers) && (
                 <th className="px-6 py-3.5 text-right">Actions</th>
               )}
             </tr>
@@ -245,7 +247,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                 <td className="px-6 py-4 text-right">
                   <span className="text-slate-400 dark:text-slate-500 text-[11px] font-mono">Synced</span>
                 </td>
-                {canManageMembers && (
+                {(canRemoveMembers ?? canManageMembers) && (
                   <td className="px-6 py-4 text-right">
                     {!isAdminUser && (project.lead.email.toLowerCase() === member.email.toLowerCase() || member.role === 'Manager' || member.role === 'Project Lead') ? (
                       <span

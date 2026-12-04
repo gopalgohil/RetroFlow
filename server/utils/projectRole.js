@@ -11,6 +11,16 @@ const norm = (v) => (v || '').toString().toLowerCase().trim();
 export const isWorkspaceAdmin = (user) =>
   Boolean(user) && (norm(user.role) === 'admin' || isSuperAdmin(norm(user.email)));
 
+/**
+ * Workspace-level role assigned by an Admin from the Members tab (stored in User.projectRole).
+ * It grants workspace actions (create project, analytics) but NOT rights inside other projects.
+ */
+export const isWorkspaceManager = (user) => norm(user?.projectRole).includes('manager');
+export const isWorkspaceManagerOrLead = (user) => {
+  const r = norm(user?.projectRole);
+  return r.includes('manager') || r.includes('lead');
+};
+
 /** Lower-cased role of the user inside this project ('' when not a member). */
 export const getProjectRoleOf = (project, user) => {
   const email = norm(user?.email);
@@ -66,6 +76,8 @@ export const isManagerInAnyProject = async (user) => {
 
 export default {
   isWorkspaceAdmin,
+  isWorkspaceManager,
+  isWorkspaceManagerOrLead,
   getProjectRoleOf,
   isProjectManagerOrLead,
   isProjectManager,

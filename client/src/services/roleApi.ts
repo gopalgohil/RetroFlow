@@ -1,0 +1,35 @@
+import { api, ENDPOINTS } from '@/lib/api';
+import { Role, PermissionCatalog, RolePayload } from '@/types/role';
+
+interface Wrapped<T> {
+  data: T;
+  message?: string;
+}
+
+export class RoleApiService {
+  static async getCatalog(): Promise<PermissionCatalog> {
+    const res = await api.get<Wrapped<PermissionCatalog>>(`${ENDPOINTS.ROLES}/catalog`);
+    return res.data;
+  }
+
+  static async listRoles(): Promise<Role[]> {
+    const res = await api.get<Wrapped<Role[]>>(ENDPOINTS.ROLES);
+    return Array.isArray(res.data) ? res.data : [];
+  }
+
+  static async createRole(payload: RolePayload): Promise<Role> {
+    const res = await api.post<Wrapped<Role>>(ENDPOINTS.ROLES, payload);
+    return res.data;
+  }
+
+  static async updateRole(id: string, payload: RolePayload): Promise<Role> {
+    const res = await api.put<Wrapped<Role>>(`${ENDPOINTS.ROLES}/${id}`, payload);
+    return res.data;
+  }
+
+  static async deleteRole(id: string): Promise<void> {
+    await api.delete(`${ENDPOINTS.ROLES}/${id}`);
+  }
+}
+
+export default RoleApiService;

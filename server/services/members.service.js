@@ -2,8 +2,10 @@ import User from '../models/User.js';
 import RetroBoard from '../models/RetroBoard.js';
 import Project from '../models/Project.js';
 import { isSuperAdmin, getSuperAdminEmail } from '../config/admin.config.js';
+import { ApiError } from '../utils/ApiError.js';
 import emailService from './email.service.js';
 import env from '../config/env.js';
+import { releaseAssignments } from '../utils/releaseAssignments.js';
 
 class MembersService {
   async getWorkspaceMembers(userId, { page = 1, limit = 10, search = '' } = {}) {
@@ -218,11 +220,20 @@ class MembersService {
     };
   }
 
-  async removeWhitelistMember(userId, email) {
+  async removeWhitelistMember(userId, email, actor = null) {
     const cleanEmail = email.toLowerCase().trim();
 
     if (isSuperAdmin(cleanEmail)) {
       throw new Error('Primary Workspace Owner cannot be removed.');
+    }
+    if (actor && !isSuperAdmin((actor.email || '').toLowerCase().trim())) {
+      const target = await User.findOne(
+        { email: new RegExp(`^${cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
+        'role'
+      ).lean();
+      if (target?.role === 'admin') {
+        throw ApiError.forbidden('Only the Super Admin can remove an Admin.');
+      }
     }
 
     const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -258,6 +269,7 @@ class MembersService {
       ),
       User.deleteMany({ email: emailRegex }),
     ]);
+    await releaseAssignments({ email: cleanEmail });
 
     return {
       email: cleanEmail,
@@ -265,41 +277,50 @@ class MembersService {
     };
   }
 
-  async updateMemberRole(userId, email, role) {
+  /**
+   * Change a member's workspace role. Choosing "Admin" grants Workspace Admin access, and choosing
+   * any other role for an existing Admin removes it. Granting or removing Admin is reserved for the
+   * Super Admin; the Super Admin account itself can never be changed.
+   */
+  async updateMemberRole(userId, email, role, actor = null) {
     const cleanEmail = email.toLowerCase().trim();
     const cleanRole = (role || 'Developer').trim();
+    const wantsAdmin = cleanRole.toLowerCase() === 'admin';
+    const actorIsSuperAdmin = Boolean(actor && isSuperAdmin((actor.email || '').toLowerCase().trim()));
 
-    const user = await User.findOne({ email: cleanEmail });
+    const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const user = await User.findOne({ email: new RegExp(`^${escapedEmail}$`, 'i') });
     if (!user) {
       throw new Error(`User with email "${cleanEmail}" not found.`);
     }
 
-    if (user.role === 'admin' || isSuperAdmin(cleanEmail)) {
-      throw new Error('Admin role cannot be modified.');
+    if (isSuperAdmin(cleanEmail)) {
+      throw ApiError.forbidden('The Super Admin account cannot be modified.');
+    }
+
+    const targetIsAdmin = user.role === 'admin';
+    if ((wantsAdmin || targetIsAdmin) && !actorIsSuperAdmin) {
+      throw ApiError.forbidden('Only the Super Admin can grant or remove Admin access.');
+    }
+
+    if (wantsAdmin) {
+      if (user.status === 'pending' || user.status === 'rejected' || user.isApproved === false) {
+        throw new Error('Approve this member before granting Admin access.');
+      }
+      if (!targetIsAdmin) {
+        user.role = 'admin';
+        await user.save();
+      }
+      return { email: user.email, projectRole: 'Admin', isAdmin: true };
     }
 
     user.projectRole = cleanRole;
     user.role = 'member';
     await user.save();
 
-    await Project.updateMany(
-      { 'members.email': cleanEmail },
-      { $set: { 'members.$.role': cleanRole } }
-    );
-
-    const isDemoted = !['Manager', 'Project Lead'].includes(cleanRole);
-    if (isDemoted) {
-      await Project.updateMany(
-        { 'lead.email': cleanEmail },
-        {
-          $set: {
-            'lead.name': 'Workspace Lead',
-            'lead.email': getSuperAdminEmail(),
-            'lead.avatar': 'WL',
-          },
-        }
-      );
-    }
+    // Project-wise roles: the workspace role is only the default for actions outside a project.
+    // A user's role (and lead assignment) inside each project is managed from that project's
+    // Team tab and is NOT overwritten here.
 
     return {
       email: cleanEmail,

@@ -100,6 +100,17 @@ class CronService {
             continue;
           }
 
+          // Same rule as manual creation: only one active retro per project at a time.
+          const activeRetro = (project.retrospectives || []).find(
+            (r) => r.status !== 'completed' && r.status !== 'closed'
+          );
+          if (activeRetro) {
+            console.log(
+              `[MonthlyRetroCron] Project "${project.name}" (${project.key}) already has an active retro ("${activeRetro.title}"). Skipping ${monthName} monthly retro.`
+            );
+            continue;
+          }
+
           const retroTitle = `${project.name} - ${monthName} Retrospective`;
 
           const existingByTitle = await RetroBoard.findOne({

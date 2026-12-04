@@ -11,7 +11,8 @@ import { isSuperAdmin, getSuperAdminEmail } from '../config/admin.config.js';
 import jwt from 'jsonwebtoken';
 import env from '../config/env.js';
 import { isAllowedCompanyEmail } from '../validations/auth.js';
-import { isProjectManagerOrLead } from '../utils/projectRole.js';
+import permissionService from './permission.service.js';
+import { purgeRetroActionItems } from '../utils/purgeActionItems.js';
 
 // Returns the project a retro board belongs to (with lead + members), so Manager/Lead
 // permissions are checked per project instead of from the user's global role.
@@ -723,7 +724,7 @@ class RetroService {
        (retro.createdBy._id && retro.createdBy._id.toString() === userId));
 
     let hasProjectPermission = false;
-    let isLinkedProjectManagerOrLead = false;
+    let linkedProjectDoc = null;
     if (retro.projectId || retro.projectKey) {
       try {
         const project = await Project.findOne(
@@ -741,7 +742,7 @@ class RetroService {
           if (isProjectLead || isProjectMgr || isProjectMember) {
             hasProjectPermission = true;
           }
-          isLinkedProjectManagerOrLead = isProjectManagerOrLead(project, currentUser);
+          linkedProjectDoc = project;
         }
       } catch (err) {
         console.warn('[updateRetro] Project permission check error:', err);
@@ -760,13 +761,18 @@ class RetroService {
       throw ApiError.forbidden('Closed or completed retrospective sessions cannot be edited.');
     }
 
-    if (payload.status && payload.status !== retro.status) {
-      const canChangeStatus = isAdmin || isCreator || isLinkedProjectManagerOrLead;
-      if (!canChangeStatus) {
-        throw ApiError.forbidden(
-          'Permission denied: Only Project Lead, Managers, or Workspace Admins can complete or reopen a retrospective.'
-        );
+    // Dynamic permissions for project retros: status change = "retros.end_session", other edits = "retros.update".
+    const isStatusChange = Boolean(payload.status && payload.status !== retro.status);
+    const otherFields = Object.keys(payload || {}).filter((k) => k !== 'status');
+    if (linkedProjectDoc && !isAdmin && !isCreator) {
+      if (isStatusChange && !(await permissionService.hasProjectPermission(linkedProjectDoc, currentUser, 'retros.end_session'))) {
+        throw ApiError.forbidden('Permission denied: Your role cannot complete or reopen retrospectives in this project.');
       }
+      if (otherFields.length > 0 && !(await permissionService.hasProjectPermission(linkedProjectDoc, currentUser, 'retros.update'))) {
+        throw ApiError.forbidden('Permission denied: Your role cannot edit retrospectives in this project.');
+      }
+    } else if (isStatusChange && !isAdmin && !isCreator) {
+      throw ApiError.forbidden('Permission denied: Only the session creator or a Workspace Admin can complete or reopen this retrospective.');
     }
 
     if (payload.topics) {
@@ -880,12 +886,13 @@ class RetroService {
       deleteQuery = { $or: [{ _id: retroId }, { shareToken: retroId }] };
     }
 
-    // Admins, the retro's creator, or the Manager/Lead of the retro's own project may delete it.
+    // Admins, the retro's creator, or anyone whose role has "retros.delete" in the retro's project.
     let canDeleteAny = isAdmin;
     if (!canDeleteAny) {
       const existing = await RetroBoard.findOne(deleteQuery, 'projectId projectKey shareToken').lean();
-      if (existing) {
-        canDeleteAny = isProjectManagerOrLead(await resolveLinkedProject(existing), currentUser);
+      const project = existing ? await resolveLinkedProject(existing) : null;
+      if (project) {
+        canDeleteAny = await permissionService.hasProjectPermission(project, currentUser, 'retros.delete');
       }
     }
 
@@ -929,6 +936,8 @@ class RetroService {
       console.warn('[RetroService] Error cascading retro delete to projects:', err.message);
     }
 
+    await purgeRetroActionItems([retro._id, retro.shareToken, retroId], retro.cards);
+
     return { id: retroId, deleted: true };
   }
 
@@ -965,19 +974,13 @@ class RetroService {
         ).lean();
 
         if (project) {
-          const isProjectLead = project.lead?.email?.toLowerCase().trim() === userEmail;
-          const isProjectMgr = project.members?.some(
-            (m) => m.email?.toLowerCase().trim() === userEmail && (m.role === 'Manager' || m.role === 'Project Lead')
-          );
-          if (isProjectLead || isProjectMgr) {
-            hasProjectPermission = true;
-          }
+          hasProjectPermission = await permissionService.hasProjectPermission(project, currentUser, 'retros.share');
         }
       } catch (err) {}
     }
 
     if (!isAdmin && !isCreator && !hasProjectPermission) {
-      throw ApiError.forbidden('Retrospective session not found or you do not have permission to invite teammates.');
+      throw ApiError.forbidden('Permission denied: Your role cannot invite teammates to this retrospective.');
     }
 
     // Completed retros are read-only: no new members can be invited.
@@ -1289,7 +1292,7 @@ class RetroService {
     };
   }
 
-  async addCard(identifier, { topicId, text, author, authorEmail }) {
+  async addCard(identifier, { topicId, text, author, authorEmail }, user = null) {
     if (!topicId || !text?.trim()) {
       throw ApiError.badRequest('Topic ID and text are required');
     }
@@ -1297,6 +1300,14 @@ class RetroService {
     const query = identifier.length === 24 && /^[0-9a-fA-F]{24}$/.test(identifier)
       ? { _id: identifier }
       : { shareToken: identifier };
+
+    // Signed-in users need "cards.create" (guests joining via invite link are not role-based).
+    if (user) {
+      const board = await RetroBoard.findOne(query, 'projectId projectKey shareToken').lean();
+      if (board && !(await permissionService.hasBoardPermission(await resolveLinkedProject(board), user, 'cards.create'))) {
+        throw ApiError.forbidden('Permission denied: Your role cannot add cards.');
+      }
+    }
 
     const newCard = {
       cardId: crypto.randomUUID(),
@@ -1361,17 +1372,23 @@ class RetroService {
         Boolean(userEmail && targetEmail && userEmail === targetEmail) ||
         Boolean(!targetEmail && targetAuthor && userName && userName === targetAuthor);
 
-      const isManagerOrAdmin =
+      const isOwner =
         user.role === 'admin' ||
         isSuperAdmin(userEmail) ||
-        userEmail === retroBoardDoc.facilitatorEmail?.toLowerCase().trim() ||
-        isProjectManagerOrLead(await resolveLinkedProject(retroBoardDoc), user);
+        userEmail === retroBoardDoc.facilitatorEmail?.toLowerCase().trim();
+      const boardProject = await resolveLinkedProject(retroBoardDoc);
+      const can = async (key) => isOwner || permissionService.hasBoardPermission(boardProject, user, key);
 
-      if (text !== undefined && !isAuthor && !isManagerOrAdmin) {
-        throw ApiError.forbidden('Permission denied: Only the original author or manager can edit feedback.');
+      if (text !== undefined) {
+        const allowed = isAuthor ? await can('cards.update') : await can('cards.edit_others');
+        if (!allowed) {
+          throw ApiError.forbidden(
+            isAuthor ? 'Permission denied: Your role cannot edit cards.' : "Permission denied: Your role cannot edit other people's cards."
+          );
+        }
       }
-      if (assignedTo !== undefined && !isManagerOrAdmin) {
-        throw ApiError.forbidden('Permission denied: Only a manager or facilitator can reassign action items.');
+      if (assignedTo !== undefined && !(await can('cards.assign'))) {
+        throw ApiError.forbidden('Permission denied: Your role cannot assign action items.');
       }
     }
 
@@ -1471,27 +1488,13 @@ class RetroService {
 
       const linkedProject = await resolveLinkedProject(existingBoard);
 
-      if (!isManagerOrAdmin && linkedProject) {
-        const leadEmail = (linkedProject.lead?.email || '').toLowerCase().trim();
-        if (leadEmail && leadEmail === email) {
-          isManagerOrAdmin = true;
-        }
-        if (Array.isArray(linkedProject.members)) {
-          const member = linkedProject.members.find(
-            (m) => (m.email || '').toLowerCase().trim() === email
-          );
-          if (member) {
-            const mRole = (member.role || '').toLowerCase().trim();
-            if (mRole === 'manager' || mRole.includes('lead') || mRole.includes('manager')) {
-              isManagerOrAdmin = true;
-            }
-          }
-        }
+      if (!isManagerOrAdmin) {
+        isManagerOrAdmin = await permissionService.hasBoardPermission(linkedProject, user, 'cards.move');
       }
 
       if (!isManagerOrAdmin) {
         throw ApiError.forbidden(
-          'Permission denied: Only Admin and Manager can move cards between questions.'
+          'Permission denied: Your role cannot move cards between questions.'
         );
       }
     }
@@ -1570,22 +1573,8 @@ class RetroService {
 
       const linkedProject = await resolveLinkedProject(retro);
 
-      if (!isManagerOrAdmin && linkedProject) {
-        const leadEmail = (linkedProject.lead?.email || '').toLowerCase().trim();
-        if (leadEmail && leadEmail === email) {
-          isManagerOrAdmin = true;
-        }
-        if (Array.isArray(linkedProject.members)) {
-          const member = linkedProject.members.find(
-            (m) => (m.email || '').toLowerCase().trim() === email
-          );
-          if (member) {
-            const mRole = (member.role || '').toLowerCase().trim();
-            if (mRole === 'manager' || mRole.includes('lead') || mRole.includes('manager')) {
-              isManagerOrAdmin = true;
-            }
-          }
-        }
+      if (!isManagerOrAdmin) {
+        isManagerOrAdmin = await permissionService.hasBoardPermission(linkedProject, user, 'cards.move');
       }
 
       if (!isManagerOrAdmin) {
@@ -1674,26 +1663,17 @@ class RetroService {
 
       const linkedProject = await resolveLinkedProject(existing);
 
-      if (!isManagerOrAdmin && linkedProject) {
-        const leadEmail = (linkedProject.lead?.email || '').toLowerCase().trim();
-        if (leadEmail && leadEmail === email) {
-          isManagerOrAdmin = true;
-        }
-        if (Array.isArray(linkedProject.members)) {
-          const member = linkedProject.members.find(
-            (m) => (m.email || '').toLowerCase().trim() === email
-          );
-          if (member) {
-            const mRole = (member.role || '').toLowerCase().trim();
-            if (mRole === 'manager' || mRole.includes('lead') || mRole.includes('manager')) {
-              isManagerOrAdmin = true;
-            }
-          }
-        }
+      if (!isManagerOrAdmin) {
+        isManagerOrAdmin = await permissionService.hasBoardPermission(linkedProject, user, 'cards.delete_others');
       }
 
-      if (!isAuthor && !isManagerOrAdmin) {
-        throw ApiError.forbidden('Permission denied: Only the original author or manager can delete this card.');
+      if (!isManagerOrAdmin) {
+        if (!isAuthor) {
+          throw ApiError.forbidden("Permission denied: Your role cannot delete other people's cards.");
+        }
+        if (!(await permissionService.hasBoardPermission(linkedProject, user, 'cards.delete'))) {
+          throw ApiError.forbidden('Permission denied: Your role cannot delete cards.');
+        }
       }
     }
 

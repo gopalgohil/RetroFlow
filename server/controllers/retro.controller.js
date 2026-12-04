@@ -3,24 +3,19 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import retroService from '../services/retro.service.js';
 import mongoose from 'mongoose';
 import Project from '../models/Project.js';
-import {
-  isWorkspaceAdmin,
-  isProjectManagerOrLead,
-  isManagerOrLeadInAnyProject,
-} from '../utils/projectRole.js';
+import permissionService from '../services/permission.service.js';
 
-// Retro creation rights are checked against the project the retro is created in,
-// not the user's global role. Standalone retros need Manager/Lead in at least one project.
+// Dynamic: "retros.create" in the project the retro belongs to.
+// Standalone retros (no project) need "retros.create" in the workspace role or any project role.
 const canCreateRetro = async (user, body = {}) => {
-  if (isWorkspaceAdmin(user)) return true;
   const idOrKey = body.projectId || body.projectKey;
-  if (!idOrKey) return isManagerOrLeadInAnyProject(user);
+  if (!idOrKey) return permissionService.hasPermissionAnywhere(user, 'retros.create');
   const key = String(idOrKey).toUpperCase();
   const project = await Project.findOne(
     mongoose.Types.ObjectId.isValid(idOrKey) ? { $or: [{ _id: idOrKey }, { key }] } : { key },
     'key lead members'
   ).lean();
-  return isProjectManagerOrLead(project, user);
+  return permissionService.hasProjectPermission(project, user, 'retros.create');
 };
 
 class RetroController {
@@ -28,7 +23,7 @@ class RetroController {
     if (!(await canCreateRetro(req.user, req.body))) {
       return res.status(403).json({
         success: false,
-        message: 'Permission denied: Developers, QA, and DevOps cannot create retrospective sessions.',
+        message: 'Permission denied: Your role cannot create retrospective sessions.',
       });
     }
 
@@ -44,6 +39,10 @@ class RetroController {
 
   getRetro = asyncHandler(async (req, res) => {
     const retro = await retroService.getRetroByIdOrToken(req.params.id, req.user?._id);
+    if (retro && req.user) {
+      // Effective permissions on this board, so the UI can show/hide card and session actions.
+      retro.myPermissions = await permissionService.boardPermissionList(retro, req.user);
+    }
     return ApiResponse.ok(res, retro, 'Retrospective session retrieved');
   });
 
@@ -80,7 +79,7 @@ class RetroController {
       ...req.body,
       author: req.body.author || req.user?.name,
       authorEmail: req.body.authorEmail || req.user?.email,
-    });
+    }, req.user || null);
 
     const io = req.app.get('io');
     if (io) {

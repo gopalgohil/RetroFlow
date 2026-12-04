@@ -69,7 +69,7 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
   onCardsExported,
 }) => {
   const {
-    projects,
+    projects: allProjects,
     isExporting,
     exportSuccess,
     exportedCount,
@@ -78,6 +78,20 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
     exportActionItems,
     resetExportState,
   } = useRetroProjectIntegration();
+
+  // Only offer projects this user may export to. The board's own project always stays, so the
+  // default target never silently switches to a different project.
+  const projects = useMemo(
+    () =>
+      allProjects.filter(
+        (p) =>
+          !p.myPermissions ||
+          p.myPermissions.includes('action_items.export') ||
+          Boolean(projectId && (p.id === projectId || (p as any)._id === projectId)) ||
+          Boolean(projectKey && p.key?.toUpperCase() === projectKey.toUpperCase())
+      ),
+    [allProjects, projectId, projectKey]
+  );
 
   const actionCards = useMemo(() => {
     const actionTopicIds = new Set<string>();

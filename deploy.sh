@@ -17,17 +17,21 @@ echo "🚀 Starting RetroFlow Production Deployment"
 echo "Commit message: $MSG"
 echo "============================================="
 
-# 1. Commit and push to GitHub (main)
+# 1. Commit and push to GitHub (main) — skip with: SKIP_GITHUB=1 ./deploy.sh "msg"
 echo ""
-echo "📦 1/3. Pushing to GitHub (main)..."
-cd "$WORKSPACE_DIR"
-git add .
-if git diff-index --quiet HEAD --; then
-  echo "No changes to commit in workspace."
+if [ "${SKIP_GITHUB:-0}" = "1" ]; then
+  echo "⏭️  1/3. Skipping GitHub push (SKIP_GITHUB=1)."
 else
-  git commit -m "$MSG"
-  git push origin main
-  echo "✅ Pushed to GitHub main successfully."
+  echo "📦 1/3. Pushing to GitHub (main)..."
+  cd "$WORKSPACE_DIR"
+  git add .
+  if git diff-index --quiet HEAD --; then
+    echo "No changes to commit in workspace."
+  else
+    git commit -m "$MSG"
+    git push origin main
+    echo "✅ Pushed to GitHub main successfully."
+  fi
 fi
 
 # 2. Sync Frontend to GitLab (env/prod)

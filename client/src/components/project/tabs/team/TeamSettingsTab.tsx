@@ -12,6 +12,10 @@ export interface TeamSettingsTabProps {
   onProjectUpdated: (updated: Project) => void;
   canManageProject?: boolean;
   canDeleteProject?: boolean;
+  canEditSettings?: boolean;
+  canArchiveProject?: boolean;
+  canAddMembers?: boolean;
+  canRemoveMembers?: boolean;
   canManageMembers?: boolean;
   currentUserRole?: string;
 }
@@ -21,6 +25,10 @@ export const TeamSettingsTab: React.FC<TeamSettingsTabProps> = ({
   onProjectUpdated,
   canManageProject = false,
   canDeleteProject = false,
+  canEditSettings,
+  canArchiveProject,
+  canAddMembers,
+  canRemoveMembers,
   canManageMembers = false,
   currentUserRole = 'Developer',
 }) => {
@@ -31,8 +39,9 @@ export const TeamSettingsTab: React.FC<TeamSettingsTabProps> = ({
     <div className="space-y-8 animate-in fade-in duration-200">
       <TeamMembersList
         project={project}
-        canManageProject={canManageProject}
+        canManageProject={canAddMembers ?? canManageProject}
         canManageMembers={canManageMembers}
+        canRemoveMembers={canRemoveMembers ?? canManageMembers}
         onInviteClick={() => setIsInviteOpen(true)}
         onProjectUpdated={onProjectUpdated}
         currentUserRole={currentUserRole}
@@ -41,14 +50,14 @@ export const TeamSettingsTab: React.FC<TeamSettingsTabProps> = ({
 
       <ProjectGeneralSettings
         project={project}
-        canManageProject={canManageProject}
+        canManageProject={canEditSettings ?? canManageProject}
         currentUserRole={currentUserRole}
         onProjectUpdated={onProjectUpdated}
       />
 
       <ProjectDangerZone
         project={project}
-        canManageProject={canManageProject}
+        canManageProject={(canArchiveProject ?? canManageProject) || canDeleteProject}
         canDeleteProject={canDeleteProject}
         onProjectUpdated={onProjectUpdated}
       />

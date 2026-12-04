@@ -954,7 +954,7 @@ export const SessionList: React.FC<SessionListProps> = ({
             <div>
               <h4 className="text-sm font-bold text-slate-900">Delete Retrospective Session?</h4>
               <p className="text-xs text-slate-500 mt-1">
-                Are you sure? All sticky notes, votes, and discussion takeaways in this sprint will be permanently deleted.
+                Are you sure? All sticky notes, votes, and discussion takeaways in this sprint will be permanently deleted. Its action items (including Done ones) will also be deleted for everyone they are assigned to.
               </p>
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">

@@ -49,7 +49,7 @@ class MembersController {
       throw ApiError.forbidden('Only workspace administrators can remove workspace members.');
     }
 
-    const result = await membersService.removeWhitelistMember(req.user._id, req.params.email);
+    const result = await membersService.removeWhitelistMember(req.user._id, req.params.email, req.user);
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     return ApiResponse.ok(
       res,
@@ -72,7 +72,7 @@ class MembersController {
     }
 
     const settled = await Promise.allSettled(
-      emails.map((email) => membersService.removeWhitelistMember(req.user._id, email))
+      emails.map((email) => membersService.removeWhitelistMember(req.user._id, email, req.user))
     );
 
     const successful = settled.filter((s) => s.status === 'fulfilled').length;
@@ -95,7 +95,8 @@ class MembersController {
     const result = await membersService.updateMemberRole(
       req.user._id,
       req.params.email,
-      req.body.role
+      req.body.role,
+      req.user
     );
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     return ApiResponse.ok(

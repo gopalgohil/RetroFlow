@@ -29,7 +29,7 @@ export const DeleteRetroModal: React.FC<DeleteRetroModalProps> = ({
         <div>
           <h4 className="text-sm font-bold text-slate-900 dark:text-white">Delete Retrospective Session?</h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Are you sure you want to delete <strong>&quot;{retro.title}&quot;</strong>? All sticky notes, votes, and takeaways will be permanently deleted from this project.
+            Are you sure you want to delete <strong>&quot;{retro.title}&quot;</strong>? All sticky notes, votes, and takeaways will be permanently deleted from this project. Its action items (including Done ones) will also be deleted for everyone they are assigned to.
           </p>
         </div>
 

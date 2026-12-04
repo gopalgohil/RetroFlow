@@ -9,7 +9,10 @@ import emailService from './email.service.js';
 import { generateToken } from '../utils/token.js';
 import { ApiError } from '../utils/ApiError.js';
 import { isSuperAdmin, getSuperAdminEmail } from '../config/admin.config.js';
-import { isProjectManagerOrLead, isProjectManager } from '../utils/projectRole.js';
+import { isProjectManagerOrLead } from '../utils/projectRole.js';
+import permissionService from './permission.service.js';
+import { releaseAssignments } from '../utils/releaseAssignments.js';
+import { boardQuery, purgeRetroActionItems, releaseSprintCards } from '../utils/purgeActionItems.js';
 import { isAllowedCompanyEmail } from '../validations/auth.js';
 import { getRetroNamespace } from '../sockets/retro.socket.js';
 
@@ -218,6 +221,7 @@ class ProjectService {
           ...(p.toObject ? p.toObject() : p),
           id,
           activeSprint,
+          myPermissions: await permissionService.projectPermissionList(p, currentUser),
         };
       })
     );
@@ -1014,58 +1018,6 @@ class ProjectService {
     return project;
   }
 
-  assertCanManage(project, currentUser) {
-    if (!currentUser) {
-      const error = new Error('Access Denied: You must be logged in as a Manager, Project Lead, or Workspace Admin.');
-      error.statusCode = 403;
-      throw error;
-    }
-
-    const isAdmin =
-      currentUser.role?.toLowerCase() === 'admin' ||
-      isSuperAdmin(currentUser.email?.toLowerCase());
-
-    if (isAdmin) return;
-
-    const email = currentUser.email?.toLowerCase().trim();
-    const isLead = project.lead?.email?.toLowerCase().trim() === email;
-    const isCreator = currentUser._id && project.createdBy?.toString() === currentUser._id.toString();
-    const memberRecord = project.members?.find((m) => m.email?.toLowerCase().trim() === email);
-
-    const projectRole = (memberRecord?.role || '').toLowerCase();
-    const isProjectManager = projectRole === 'manager' || projectRole.includes('manager');
-    const isProjectLead = projectRole === 'project lead' || projectRole.includes('lead');
-
-    if (!isLead && !isProjectManager && !isProjectLead && !isCreator) {
-      const error = new Error('Access Denied: Only Project Lead, Managers, or Workspace Admins can perform this action in this project.');
-      error.statusCode = 403;
-      throw error;
-    }
-  }
-
-  // Member management (role change, removal) is restricted to Workspace Admins and this project's Managers.
-  // Project Leads are intentionally excluded.
-  assertCanManageMembers(project, currentUser, action = 'manage project members') {
-    const isAdmin =
-      currentUser &&
-      (currentUser.role?.toLowerCase() === 'admin' ||
-        isSuperAdmin(currentUser.email?.toLowerCase()));
-    if (isAdmin) return;
-
-    const actorEmail = currentUser?.email?.toLowerCase().trim();
-    const actorRecord = actorEmail
-      ? project.members?.find((m) => m.email?.toLowerCase().trim() === actorEmail)
-      : null;
-    const actorRole = (actorRecord?.role || '').toLowerCase().trim();
-    const isDesignatedLead = Boolean(actorEmail) && project.lead?.email?.toLowerCase().trim() === actorEmail;
-    const isProjectManager = actorRole.includes('manager') || (isDesignatedLead && !actorRole);
-    if (!isProjectManager) {
-      const error = new Error(`Access Denied: Only Workspace Admins and project Managers can ${action}.`);
-      error.statusCode = 403;
-      throw error;
-    }
-  }
-
   async createProject(payload, userId = null) {
     const key = payload.key.toUpperCase().trim();
     const existing = await Project.findOne({ key });
@@ -1200,7 +1152,7 @@ class ProjectService {
   async updateProject(idOrKey, payload, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'projects.update', 'Access Denied: Your role cannot edit this project.');
 
     if (payload.name) project.name = payload.name.trim();
     if (payload.description !== undefined) project.description = payload.description.trim();
@@ -1217,7 +1169,7 @@ class ProjectService {
   async startSprint(idOrKey, sprintId, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'sprints.start', 'Access Denied: Your role cannot start sprints in this project.');
 
     const targetSprint = project.sprints.find((s) => s.id === sprintId);
     if (!targetSprint) throw new Error(`Sprint with ID ${sprintId} not found in this project`);
@@ -1264,7 +1216,7 @@ class ProjectService {
   async completeSprint(idOrKey, sprintId, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'sprints.complete', 'Access Denied: Your role cannot complete sprints in this project.');
 
     let completedSprint = null;
     project.sprints.forEach((s) => {
@@ -1424,14 +1376,11 @@ class ProjectService {
     const status = typeof payload === 'string' ? payload : payload?.status;
     const dueDate = typeof payload === 'object' ? payload?.dueDate : undefined;
 
-    if (currentUser && status) {
-      let isManager = false;
-      try {
-        this.assertCanManage(project, currentUser);
-        isManager = true;
-      } catch {
-        isManager = false;
-      }
+    if (currentUser && (status || dueDate !== undefined)) {
+      // Others' items need "sprints.update" (backlog management); your own need "action_items.update".
+      const canManageBacklog = await permissionService.hasProjectPermission(project, currentUser, 'sprints.update');
+      const canUpdateOwn = await permissionService.hasProjectPermission(project, currentUser, 'action_items.update');
+      const canMarkDone = await permissionService.hasProjectPermission(project, currentUser, 'action_items.mark_done');
 
       const userEmail = currentUser.email?.toLowerCase().trim();
       const userName = currentUser.name?.toLowerCase().trim();
@@ -1445,14 +1394,14 @@ class ProjectService {
         )
       );
 
-      if (!isManager && !isAssignee) {
-        const error = new Error('Access Denied: Only the assigned developer or project manager can update this task.');
+      if (!canManageBacklog && !(isAssignee && canUpdateOwn)) {
+        const error = new Error('Access Denied: Your role cannot update this task.');
         error.statusCode = 403;
         throw error;
       }
 
-      if (!isManager && status === 'done') {
-        const error = new Error('Access Denied: Only Workspace Admins and Managers can mark tasks as Done.');
+      if (status === 'done' && !canMarkDone) {
+        const error = new Error('Access Denied: Your role cannot mark tasks as Done.');
         error.statusCode = 403;
         throw error;
       }
@@ -1588,7 +1537,7 @@ class ProjectService {
   async deleteSprintItem(idOrKey, sprintId, itemId, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'action_items.delete', 'Access Denied: Your role cannot delete backlog items in this project.');
 
     const sprint = project.sprints.find((s) => s.id === sprintId);
     if (!sprint) throw new Error(`Sprint with ID ${sprintId} not found in this project`);
@@ -1656,21 +1605,10 @@ class ProjectService {
       currentUser?.role?.toLowerCase() === 'admin' ||
       isSuperAdmin(currentUser?.email?.toLowerCase());
 
-    const email = currentUser?.email?.toLowerCase()?.trim();
-    const isManager =
-      isAdmin ||
-      (email &&
-        Array.isArray(project.members) &&
-        project.members.some(
-          (m) =>
-            m.email?.toLowerCase()?.trim() === email &&
-            m.role?.toLowerCase()?.includes('manager')
-        ));
-
-    if (!isAdmin && !isManager) {
-      const error = new Error('Access Denied: Only Workspace Admins and Managers can delete Sprints.');
-      error.statusCode = 403;
-      throw error;
+    if (!isAdmin) {
+      await permissionService.assertProjectPermission(
+        project, currentUser, 'sprints.delete', 'Access Denied: Your role cannot delete sprints in this project.'
+      );
     }
 
     const sprintIndex = project.sprints.findIndex((s) => s.id === sprintId);
@@ -1687,6 +1625,8 @@ class ProjectService {
       }
     }
 
+    // Flag the cards first, so a sync running right now cannot bring the tasks back.
+    await releaseSprintCards(project, deletedSprint);
     await project.save();
     return project;
   }
@@ -1872,7 +1812,7 @@ class ProjectService {
   async updateSprintDates(idOrKey, sprintId, { startDate, endDate, goal, name }, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'sprints.update', 'Access Denied: Your role cannot edit sprints in this project.');
 
     const sprint = project.sprints.find((s) => s.id === sprintId);
     if (!sprint) throw new Error(`Sprint with ID ${sprintId} not found in this project`);
@@ -1931,7 +1871,7 @@ class ProjectService {
   async createSprint(idOrKey, payload, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'sprints.create', 'Access Denied: Your role cannot create sprints in this project.');
 
     const { startDate, endDate, name, goal } = payload;
     const startMs = new Date(startDate).getTime();
@@ -1981,7 +1921,7 @@ class ProjectService {
   async addMember(idOrKey, memberData, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'members.create', 'Access Denied: Your role cannot add members to this project.');
 
     const isAdmin =
       currentUser &&
@@ -2028,14 +1968,8 @@ class ProjectService {
       console.error('[addMember] Failed to sync approvedMembers in RetroBoard:', err);
     }
 
-    try {
-      await User.updateOne(
-        { email, role: { $ne: 'admin' } },
-        { $set: { projectRole: requestedRole } }
-      );
-    } catch (err) {
-      console.error('[addMember] Failed to sync role to User:', err);
-    }
+    // Note: the project role is NOT copied to User.projectRole. That field is the workspace-level
+    // role set by an Admin (Members tab); copying a per-project role there leaked it to every project.
 
     return project;
   }
@@ -2043,7 +1977,7 @@ class ProjectService {
   async removeMember(idOrKey, memberIdOrEmail, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManageMembers(project, currentUser, 'remove project members');
+    await permissionService.assertProjectPermission(project, currentUser, 'members.delete', 'Access Denied: Your role cannot remove members from this project.');
 
     const isAdmin =
       currentUser &&
@@ -2099,7 +2033,10 @@ class ProjectService {
       console.error('[removeMember] Failed to remove member from RetroBoard approvedMembers:', err);
     }
 
-    return project;
+    await releaseAssignments(memberToRemove, project);
+
+    // Re-read so the response shows the released tasks.
+    return (await Project.findById(project._id)) || project;
   }
 
   async updateMemberRole(idOrKey, memberIdOrEmail, newRole, currentUser = null) {
@@ -2111,7 +2048,7 @@ class ProjectService {
       (currentUser.role?.toLowerCase() === 'admin' ||
         isSuperAdmin(currentUser.email?.toLowerCase()));
 
-    this.assertCanManageMembers(project, currentUser, 'change member roles');
+    await permissionService.assertProjectPermission(project, currentUser, 'members.change_role', 'Access Denied: Your role cannot change member roles in this project.');
 
     if (!isAdmin && (newRole === 'Manager' || newRole === 'Project Lead')) {
       const error = new Error('Access Denied: Only workspace administrators can assign Manager or Project Lead roles.');
@@ -2160,15 +2097,7 @@ class ProjectService {
 
     member.role = newRole;
     await project.save();
-
-    try {
-      await User.updateOne(
-        { email: member.email.toLowerCase(), role: { $ne: 'admin' } },
-        { $set: { projectRole: newRole } }
-      );
-    } catch (err) {
-      console.warn('[updateMemberRole] User projectRole sync error:', err);
-    }
+    // Per-project role only; User.projectRole (workspace role set by Admin) is intentionally left unchanged.
 
     return project;
   }
@@ -2176,7 +2105,7 @@ class ProjectService {
   async exportActionItems(idOrKey, sprintId, items, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'action_items.export', 'Access Denied: Your role cannot export action items in this project.');
 
     let requestedSprintNum = null;
     if (sprintId && sprintId.startsWith('sprint-auto-')) {
@@ -2381,27 +2310,36 @@ class ProjectService {
 
     sprint.items = sprint.items || [];
     for (const newItem of newItems) {
+      // Match by card id. Several retro cards can share the same text, so the title is only a
+      // fallback for items exported without a card id (otherwise they collapse into one).
       const existingIdx = sprint.items.findIndex(
         (it) =>
           it.id === newItem.id ||
-          (newItem.cardId && it.cardId === newItem.cardId) ||
-          (newItem.sourceRetroId &&
-            it.sourceRetroId === newItem.sourceRetroId &&
-            it.title.toLowerCase().trim() === newItem.title.toLowerCase().trim())
+          (newItem.cardId
+            ? it.cardId === newItem.cardId
+            : newItem.sourceRetroId &&
+              it.sourceRetroId === newItem.sourceRetroId &&
+              (it.title || '').toLowerCase().trim() === newItem.title.toLowerCase().trim())
       );
       if (existingIdx !== -1) {
-        sprint.items[existingIdx] = {
-          ...sprint.items[existingIdx],
+        // Spread a plain object, never the Mongoose subdocument itself: spreading a subdoc copies
+        // its internal state ($__, parent refs) and re-casting it overflows the call stack.
+        const existing = sprint.items[existingIdx];
+        const existingPlain = typeof existing?.toObject === 'function' ? existing.toObject() : { ...existing };
+        sprint.items.set(existingIdx, {
+          ...existingPlain,
           ...newItem,
-          id: sprint.items[existingIdx].id,
-        };
+          id: existingPlain.id,
+        });
       } else {
         sprint.items.push(newItem);
       }
     }
 
     const targetItemCardIds = new Set(newItems.map((n) => n.cardId).filter(Boolean));
-    const targetItemTitles = new Set(newItems.map((n) => n.title.toLowerCase().trim()).filter(Boolean));
+    const targetItemTitles = new Set(
+      newItems.filter((n) => !n.cardId).map((n) => n.title.toLowerCase().trim()).filter(Boolean)
+    );
 
     project.sprints.forEach((sp) => {
       if (sp.id !== sprint.id && Array.isArray(sp.items)) {
@@ -2614,11 +2552,14 @@ class ProjectService {
     const wantsAll = options.all === true || options.all === 'true';
 
     let projectQuery = {};
+    const escapedEmail = (userEmail || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (!isAdmin && userEmail) {
       projectQuery = {
         $or: [
           { 'lead.email': { $regex: new RegExp(`^${userEmail}$`, 'i') } },
           { 'members.email': { $regex: new RegExp(`^${userEmail}$`, 'i') } },
+          // Items assigned to the user count even if their member record is missing.
+          { 'sprints.items.assignee.email': { $regex: new RegExp(`^${escapedEmail}$`, 'i') } },
           ...(currentUser?._id ? [{ createdBy: currentUser._id }] : []),
         ],
       };
@@ -2631,10 +2572,16 @@ class ProjectService {
 
     for (const proj of projects) {
       const fetchAll = wantsAll && (isAdmin || isProjectManagerOrLead(proj, currentUser));
+      const isOutsider =
+        !isAdmin &&
+        !permissionService.projectRoleOf(proj, currentUser) &&
+        (!currentUser._id || proj.createdBy?.toString() !== currentUser._id.toString());
       const sprints = proj.sprints || [];
       for (const sprint of sprints) {
         const items = sprint.items || [];
         for (const item of items) {
+          // People who are no longer in the project don't see their old finished tasks.
+          if (isOutsider && item.status === 'done') continue;
           if (!fetchAll) {
             if (!userEmail && !userName) continue;
 
@@ -2651,7 +2598,12 @@ class ProjectService {
 
           if (item.sourceRetroId) {
             seenCardIds.add(normalizeKey(item.id));
-            seenCardIds.add(`${normalizeKey(item.sourceRetroId)}-${normalizeKey(item.title)}`);
+            if (item.cardId) {
+              seenCardIds.add(normalizeKey(item.cardId));
+            } else {
+              // Only items without a card id fall back to text matching (cards can share text).
+              seenCardIds.add(`${normalizeKey(item.sourceRetroId)}-${normalizeKey(item.title)}`);
+            }
           }
 
           const candidateMembers = [...(proj.members || [])];
@@ -2786,9 +2738,25 @@ class ProjectService {
             (retro.projectKey && p.key?.toUpperCase() === retro.projectKey.toUpperCase())
         );
 
-        if (!isAdmin && (retro.projectId || retro.projectKey) && !matchingProject && (!currentUser?._id || retro.createdBy?.toString() !== currentUser._id.toString())) {
-          continue;
-        }
+        // A retro of a project the user is not in still shows the cards assigned to them
+        // (fetchAll stays false, so only their own assigned cards pass the check below).
+        const isOutsideProject =
+          !isAdmin &&
+          Boolean(retro.projectId || retro.projectKey) &&
+          !matchingProject &&
+          (!currentUser?._id || retro.createdBy?.toString() !== currentUser._id.toString());
+        // Same rule as sprint items: no finished tasks for people who are not in the project.
+        const isProjectOutsider =
+          isOutsideProject ||
+          (!isAdmin &&
+            Boolean(matchingProject) &&
+            !permissionService.projectRoleOf(matchingProject, currentUser) &&
+            (!currentUser._id || matchingProject.createdBy?.toString() !== currentUser._id.toString()));
+        if (isProjectOutsider && card.status === 'done') continue;
+        const fetchAll =
+          !isOutsideProject &&
+          wantsAll &&
+          (isAdmin || (matchingProject ? isProjectManagerOrLead(matchingProject, currentUser) : false));
 
         // Rule: Retro cards are only ideas/notes until Admin or Manager explicitly assigns them to a member.
         // Unassigned cards must NEVER appear in the Dashboard's Action Items tab!
@@ -2986,7 +2954,7 @@ class ProjectService {
       const userEmail = (currentUser.email || '').toLowerCase().trim();
       const isAdmin = userRole === 'admin' || isSuperAdmin(userEmail);
 
-      // Must be a Manager of the project this item belongs to (not just a Manager somewhere).
+      // Needs "action_items.mark_done" in the project this item belongs to.
       let isManager = isAdmin;
       if (!isManager) {
         let owningProject = await Project.findOne({ 'sprints.items.id': itemId }, 'key lead members').lean();
@@ -3003,11 +2971,13 @@ class ProjectService {
             owningProject = or.length ? await Project.findOne({ $or: or }, 'key lead members').lean() : null;
           }
         }
-        isManager = isProjectManager(owningProject, currentUser);
+        isManager = owningProject
+          ? await permissionService.hasProjectPermission(owningProject, currentUser, 'action_items.mark_done')
+          : await permissionService.hasWorkspacePermission(currentUser, 'action_items.mark_done');
       }
 
       if (!isManager) {
-        const error = new Error('Only Admin or Project Manager can mark action items as Completed.');
+        const error = new Error('Access Denied: Your role cannot mark action items as Completed.');
         error.statusCode = 403;
         throw error;
       }
@@ -3127,20 +3097,10 @@ class ProjectService {
       currentUser?.role?.toLowerCase() === 'admin' ||
       isSuperAdmin(currentUser?.email?.toLowerCase());
 
-    const email = currentUser?.email?.toLowerCase()?.trim();
-    const isProjectMemberManager = Boolean(
-      email &&
-      Array.isArray(project.members) &&
-      project.members.some(
-        (m) => m.email?.toLowerCase()?.trim() === email && m.role?.toLowerCase()?.includes('manager')
-      )
-    );
-    const isProjectManager = isProjectMemberManager || (project.lead?.email?.toLowerCase()?.trim() === email);
-
-    if (!isAdmin && !isProjectManager) {
-      const error = new Error('Access Denied: Only Workspace Admins and Managers can archive or restore projects.');
-      error.statusCode = 403;
-      throw error;
+    if (!isAdmin) {
+      await permissionService.assertProjectPermission(
+        project, currentUser, 'projects.archive', 'Access Denied: Your role cannot archive or restore this project.'
+      );
     }
 
     project.isArchived = isArchived;
@@ -3159,31 +3119,10 @@ class ProjectService {
       currentUser?.role?.toLowerCase() === 'admin' ||
       isSuperAdmin(currentUser?.email?.toLowerCase());
 
-    const email = currentUser?.email?.toLowerCase()?.trim();
-    const isProjectMemberManager = Boolean(
-      email &&
-      Array.isArray(project.members) &&
-      project.members.some(
-        (m) => m.email?.toLowerCase()?.trim() === email && m.role?.toLowerCase()?.includes('manager')
-      )
-    );
-
-    const isProjectManager = isProjectMemberManager || (project.lead?.email?.toLowerCase()?.trim() === email);
-
-    if (!isAdmin && !isProjectManager) {
-      const isProjectLead =
-        currentUser?.projectRole === 'Project Lead' ||
-        currentUser?.role?.toLowerCase() === 'project lead' ||
-        currentUser?.role?.toLowerCase().includes('lead') ||
-        project.lead?.email?.toLowerCase().trim() === currentUser?.email?.toLowerCase().trim();
-
-      const error = new Error(
-        isProjectLead
-          ? 'Access Denied: Project Leads cannot delete projects. Only Workspace Admins and Managers have deletion authority.'
-          : 'Access Denied: Only Workspace Admins and Managers can delete projects.'
+    if (!isAdmin) {
+      await permissionService.assertProjectPermission(
+        project, currentUser, 'projects.delete', 'Access Denied: Your role cannot delete this project.'
       );
-      error.statusCode = 403;
-      throw error;
     }
 
     await Project.deleteOne({ _id: project._id });
@@ -3225,7 +3164,7 @@ class ProjectService {
   async deleteProjectRetro(idOrKey, retroIdOrToken, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'retros.delete', 'Access Denied: Your role cannot delete retrospectives in this project.');
 
     const initialCount = project.retrospectives?.length || 0;
     const targetRetro = (project.retrospectives || []).find(
@@ -3239,6 +3178,9 @@ class ProjectService {
       throw new Error(`Retrospective "${retroIdOrToken}" not found in project ${project.name}`);
     }
 
+    const retroRefs = [retroIdOrToken, targetRetro?.id, targetRetro?.shareToken];
+    const board = await RetroBoard.findOne(boardQuery(...retroRefs), 'shareToken cards.cardId').lean();
+
     // Also clean up any sprint linked to this deleted retrospective
     const retroSprintNum =
       (targetRetro?.title || '').match(/\b(?:sprint|cycle)\s*(\d+)\b/i)?.[1] ||
@@ -3247,7 +3189,10 @@ class ProjectService {
     if (project.retrospectives.length === 0) {
       project.sprints = [];
     } else {
+      const otherRetroIds = new Set(project.retrospectives.flatMap((r) => [r.id, r.shareToken]).filter(Boolean));
       project.sprints = (project.sprints || []).filter((sp) => {
+        // Never drop a sprint that holds tasks of a retro that still exists.
+        if ((sp.items || []).some((it) => otherRetroIds.has(it.sourceRetroId))) return true;
         if (sp.retrospectiveId && (sp.retrospectiveId === targetRetro?.id || sp.retrospectiveId === targetRetro?.shareToken || sp.retrospectiveId === retroIdOrToken)) {
           return false;
         }
@@ -3264,19 +3209,16 @@ class ProjectService {
 
     await project.save();
 
-    try {
-      await RetroBoard.deleteOne({
-        $or: [{ _id: retroIdOrToken }, { shareToken: retroIdOrToken }],
-      });
-    } catch { }
+    if (board) await RetroBoard.deleteOne({ _id: board._id });
+    await purgeRetroActionItems([...retroRefs, board?._id, board?.shareToken], board?.cards);
 
-    return project;
+    return (await Project.findById(project._id)) || project;
   }
 
   async updateProjectRetro(idOrKey, retroIdOrToken, payload, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'retros.update', 'Access Denied: Your role cannot edit retrospectives in this project.');
 
     const retro = (project.retrospectives || []).find(
       (r) => r.id === retroIdOrToken || r.shareToken === retroIdOrToken
@@ -3342,7 +3284,7 @@ class ProjectService {
   async inviteMembers(idOrKey, { emails, message }, currentUser = null) {
     const project = await this.getProjectByIdOrKey(idOrKey, currentUser);
     if (!project) throw new Error('Project not found');
-    this.assertCanManage(project, currentUser);
+    await permissionService.assertProjectPermission(project, currentUser, 'members.create', 'Access Denied: Your role cannot invite members to this project.');
 
     const clientUrl = (env.CLIENT_URL && !env.CLIENT_URL.includes('localhost'))
       ? env.CLIENT_URL

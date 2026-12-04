@@ -8,6 +8,7 @@ import {
   CheckSquare,
   Users,
   BarChart3,
+  ShieldCheck,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
@@ -18,9 +19,11 @@ interface SidebarProps {
   setActiveTab: (tab: string) => void;
   activeSessionsCount: number;
   openActionItemsCount?: number;
-  user?: { name: string; email: string; role?: string; projectRole?: string } | null;
+  user?: { name: string; email: string; role?: string; projectRole?: string; isSuperAdmin?: boolean } | null;
   isAdmin?: boolean;
+  isSuperAdmin?: boolean;
   canViewMembers?: boolean;
+  canViewAnalytics?: boolean;
   onLogout?: () => void;
   isOpen: boolean;
   onCloseMobile?: () => void;
@@ -33,7 +36,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   openActionItemsCount = 0,
   user,
   isAdmin: propIsAdmin,
+  isSuperAdmin: propIsSuperAdmin,
   canViewMembers: propCanViewMembers,
+  canViewAnalytics: propCanViewAnalytics,
   onLogout,
   isOpen,
   onCloseMobile,
@@ -93,6 +98,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     )
   );
 
+  const isSuperAdmin =
+    propIsSuperAdmin !== undefined ? propIsSuperAdmin : Boolean((activeUser as { isSuperAdmin?: boolean }).isSuperAdmin);
+
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
@@ -129,8 +137,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             id: 'members',
             label: isAdmin ? 'Team Members' : 'Team Directory',
             icon: Users,
-            sublabel: isAdmin ? 'Access Controls' : 'Collaborators',
+            sublabel: isAdmin ? 'Members & Approvals' : 'Collaborators',
           },
+        ]
+      : []),
+    ...((propCanViewAnalytics !== undefined ? propCanViewAnalytics : canViewMembers)
+      ? [
           {
             id: 'analytics',
             label: 'Retro Analytics',
@@ -139,7 +151,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           },
         ]
       : []),
-  ];
+    ...(isMounted && (isSuperAdmin || isAdmin)
+      ? [
+          {
+            id: 'roles',
+            label: 'Roles & Permissions',
+            icon: ShieldCheck,
+            sublabel: 'Access Matrix',
+          },
+        ]
+      : []),
+  ] as Array<{ id: string; label: string; icon: React.ElementType; sublabel?: string; badge?: string; section?: string }>;
 
   return (
     <>
@@ -211,8 +233,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
+                <React.Fragment key={item.id}>
+                {item.section && (
+                  isCollapsed ? (
+                    <div className="mx-3 my-3 border-t border-slate-200/80 dark:border-white/[0.08]" />
+                  ) : (
+                    <p className="px-2.5 pt-4 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      {item.section}
+                    </p>
+                  )
+                )}
                 <button
-                  key={item.id}
                   onClick={() => {
                     setActiveTab(item.id);
                     if (onCloseMobile) onCloseMobile();
@@ -273,6 +304,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </div>
                   )}
                 </button>
+                </React.Fragment>
               );
             })}
           </nav>

@@ -126,7 +126,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-    }
+    }gopalg@internal.digiflux.io
+Gopal@123
 
     # 3. Socket.io WebSockets (Port 5000) - Critical for Live Boards
     location /socket.io/ {
@@ -138,7 +139,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_read_timeout 86400s;
-        proxy_send_timeout 86400s;
+        proxy_send_timeout 86400s;gopalg@internal.digiflux.io
+Gopal@123
     }
 }
 ```

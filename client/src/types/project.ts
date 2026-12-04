@@ -93,6 +93,8 @@ export interface VelocityMetric {
 
 export interface Project {
   id: string;
+  /** Effective permission keys of the current user in this project (sent by the server). */
+  myPermissions?: string[];
   name: string;
   key: string;
   description?: string;

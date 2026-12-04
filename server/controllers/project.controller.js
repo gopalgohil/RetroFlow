@@ -3,7 +3,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import projectService from '../services/project.service.js';
 import Project from '../models/Project.js';
 import { isSuperAdmin } from '../config/admin.config.js';
-import { isWorkspaceAdmin } from '../utils/projectRole.js';
+import permissionService from '../services/permission.service.js';
 import cronService from '../services/cron.service.js';
 
 class ProjectController {
@@ -53,7 +53,10 @@ class ProjectController {
         message: `Project "${req.params.id}" not found`,
       });
     }
-    return ApiResponse.ok(res, project, 'Project details retrieved successfully');
+    // Attach the caller's effective permissions in this project so the UI can show/hide actions.
+    const plain = typeof project.toJSON === 'function' ? project.toJSON() : { ...project };
+    plain.myPermissions = await permissionService.projectPermissionList(project, req.user);
+    return ApiResponse.ok(res, plain, 'Project details retrieved successfully');
   });
 
   createProject = asyncHandler(async (req, res) => {
@@ -67,17 +70,8 @@ class ProjectController {
     }
 
     const userEmail = user.email?.toLowerCase().trim();
-    let canCreate = isWorkspaceAdmin(user);
-
-    if (!canCreate && userEmail) {
-      const isExistingManager = await Project.findOne({
-        members: { $elemMatch: { email: userEmail, role: { $regex: /^manager$/i } } },
-      });
-
-      if (isExistingManager) {
-        canCreate = true;
-      }
-    }
+    // Dynamic: "projects.create" from the workspace role or the user's role in any project.
+    const canCreate = Boolean(userEmail) && (await permissionService.hasPermissionAnywhere(user, 'projects.create'));
 
     if (!canCreate) {
       console.warn('⚠️ [PROJECT_CREATION_FAILED] Permission denied: User is neither Admin nor Manager', {
@@ -89,7 +83,7 @@ class ProjectController {
       return res.status(403).json({
         success: false,
         message:
-          'Permission denied: Only Workspace Admins and Managers can initialize new Agile projects.',
+          'Permission denied: Your role does not allow creating new projects.',
       });
     }
 

@@ -10,7 +10,6 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   Check,
   FolderKanban,
   AlertTriangle,
@@ -21,7 +20,7 @@ import {
 } from 'lucide-react';
 import { TeamMember, PaginationMeta } from '@/types/retro';
 import { useDebounce } from '@/hooks/useDebounce';
-import { UserAvatar, StatusPill } from '@/components/ui';
+import { UserAvatar, StatusPill, ConfirmDialog } from '@/components/ui';
 import { Modal } from '@/components/ui/Modal';
 import { MemberDetailModal } from '@/components/dashboard/MemberDetailModal';
 import { MembersSkeleton } from '@/components/dashboard/DashboardSkeletons';
@@ -45,9 +44,12 @@ interface MembersTabProps {
   onRejectMember?: (email: string) => Promise<void>;
   currentEmail?: string;
   isAdmin?: boolean;
+  /** Only the Super Admin can grant or remove Admin access. */
+  isSuperAdmin?: boolean;
 }
 
 const ROLE_OPTIONS = ['Developer', 'QA', 'Manager', 'DevOps', 'Project Lead'];
+const ADMIN_ROLE = 'Admin';
 
 // "Last active" text: recent activity reads as normal text, long inactivity is muted.
 const getLastActiveLabel = (lastActiveAt?: string | null, hasLoggedIn?: boolean) => {
@@ -76,112 +78,6 @@ const getLastActiveLabel = (lastActiveAt?: string | null, hasLoggedIn?: boolean)
   return { label, className };
 };
 
-interface MemberRoleDropdownProps {
-  email: string;
-  currentRole?: string;
-  onSelect: (email: string, role: string) => void;
-  isUpdating: boolean;
-  rowIndex: number;
-  totalRows: number;
-}
-
-const MemberRoleDropdown: React.FC<MemberRoleDropdownProps> = ({
-  email,
-  currentRole,
-  onSelect,
-  isUpdating,
-  rowIndex,
-  totalRows,
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const normalizedRole =
-    currentRole === 'QA Specialist' || currentRole === 'QA'
-      ? 'QA'
-      : currentRole && currentRole !== 'Unassigned'
-      ? currentRole
-      : 'Developer';
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
-
-  const openUpward = totalRows > 3 && rowIndex >= totalRows - 2;
-
-  return (
-    <div className="relative inline-block text-left" ref={dropdownRef}>
-      <button
-        type="button"
-        disabled={isUpdating}
-        onClick={() => setIsOpen((prev) => !prev)}
-        className="inline-flex items-center justify-between gap-2 px-3 py-1.5 bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.18] rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#88c958]/20 focus:border-[#88c958] transition-all cursor-pointer shadow-2xs disabled:opacity-50 min-w-[110px]"
-        title="Assign project role"
-      >
-        <span>{normalizedRole}</span>
-        {isUpdating ? (
-          <Loader2 className="w-3.5 h-3.5 text-[#88c958] animate-spin" />
-        ) : (
-          <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-500 transition-transform duration-200 ${
-              isOpen ? 'rotate-180' : ''
-            }`}
-          />
-        )}
-      </button>
-
-      {isOpen && (
-        <div
-          className={`absolute left-0 ${
-            openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-          } z-50 w-36 rounded-2xl bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.12] shadow-xl dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-1.5 animate-in fade-in zoom-in-95 duration-150 overflow-hidden flex flex-col`}
-        >
-          <div className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-white/[0.06] shrink-0">
-            Project Role
-          </div>
-          <div className="py-0.5">
-            {ROLE_OPTIONS.map((role) => {
-              const isSelected = role === normalizedRole;
-              return (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => {
-                    if (role !== normalizedRole) {
-                      onSelect(email, role);
-                    }
-                    setIsOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer text-left ${
-                    isSelected
-                      ? 'bg-[#5cb028]/10 text-[#3d8318] dark:bg-[#88c958]/15 dark:text-[#88c958] font-bold'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.05]'
-                  }`}
-                >
-                  <span>{role}</span>
-                  {isSelected && (
-                    <Check className="w-3.5 h-3.5 text-[#5cb028] dark:text-[#88c958] shrink-0" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
 interface MemberActionsMenuProps {
   member: TeamMember;
   onViewProfile: (m: TeamMember) => void;
@@ -189,6 +85,7 @@ interface MemberActionsMenuProps {
   onRemove: (m: TeamMember) => void;
   rowIndex: number;
   totalRows: number;
+  canManage?: boolean;
 }
 
 const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
@@ -198,6 +95,7 @@ const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
   onRemove,
   rowIndex,
   totalRows,
+  canManage = true,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -250,6 +148,8 @@ const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
               <span>View Profile & Details</span>
             </button>
 
+            {canManage && (
+            <>
             <button
               type="button"
               onClick={() => {
@@ -275,6 +175,8 @@ const MemberActionsMenu: React.FC<MemberActionsMenuProps> = ({
               <Trash2 className="w-3.5 h-3.5 text-rose-500" />
               <span>Remove</span>
             </button>
+            </>
+            )}
           </div>
         </div>
       )}
@@ -301,6 +203,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({
   onRejectMember,
   currentEmail,
   isAdmin = true,
+  isSuperAdmin = false,
 }) => {
   const [memberToRemove, setMemberToRemove] = useState<TeamMember | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -314,6 +217,31 @@ export const MembersTab: React.FC<MembersTabProps> = ({
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   const [memberToEditRole, setMemberToEditRole] = useState<TeamMember | null>(null);
   const [selectedNewRole, setSelectedNewRole] = useState<string>('Developer');
+
+  const [pendingAdminChange, setPendingAdminChange] = useState<{
+    email: string;
+    name: string;
+    role: string;
+    grant: boolean;
+  } | null>(null);
+
+  const isAdminMember = (m: TeamMember) => m.projectRole === ADMIN_ROLE || m.role === ADMIN_ROLE;
+
+  // Granting or removing Admin asks for confirmation first.
+  const requestRoleChange = (memberEmail: string, newRole: string) => {
+    const member = members.find((x) => x.email?.toLowerCase() === memberEmail.toLowerCase());
+    const wasAdmin = member ? isAdminMember(member) : false;
+    if (newRole === ADMIN_ROLE || wasAdmin) {
+      setPendingAdminChange({
+        email: memberEmail,
+        name: member?.name || memberEmail,
+        role: newRole,
+        grant: newRole === ADMIN_ROLE,
+      });
+      return;
+    }
+    handleRoleSelect(memberEmail, newRole);
+  };
 
   const handleRoleSelect = async (memberEmail: string, newRole: string) => {
     if (!onUpdateMemberRole) return;
@@ -552,8 +480,10 @@ export const MembersTab: React.FC<MembersTabProps> = ({
 
                             <div
                               className={`absolute left-0 ${
-                                index >= 2 ? 'bottom-full mb-2.5' : 'top-full mt-2.5'
-                              } z-50 w-64 bg-white/95 dark:bg-[#0e1015]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-2xl shadow-xl shadow-black/40 p-3.5 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 ease-out`}
+                                index >= 2
+                                  ? "bottom-full mb-2.5 before:-bottom-3"
+                                  : "top-full mt-2.5 before:-top-3"
+                              } z-50 w-64 bg-white/95 dark:bg-[#0e1015]/95 backdrop-blur-xl border border-slate-200/90 dark:border-white/[0.08] rounded-2xl shadow-xl shadow-black/40 p-3.5 before:content-[''] before:absolute before:inset-x-0 before:h-3 pointer-events-none group-hover:pointer-events-auto opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 ease-out`}
                             >
                               <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-white/[0.08]">
                                 <div className="flex items-center gap-1.5">
@@ -569,7 +499,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({
                                 </span>
                               </div>
 
-                              <div className="pt-2 space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                              <div className="pt-2 space-y-1.5 max-h-48 overflow-y-auto overscroll-contain pr-0.5">
                                 {m.projectNames && m.projectNames.length > 0 ? (
                                   m.projectNames.map((pName, pIdx) => (
                                     <div
@@ -604,20 +534,16 @@ export const MembersTab: React.FC<MembersTabProps> = ({
                       </td>
 
                       <td className="px-6 py-4">
-                        {isPrimaryOwner || (isSelf && isAdmin) ? (
-                          <div className="inline-flex items-center" title="Admin role is permanent">
+                        {isPrimaryOwner ? (
+                          <div className="inline-flex items-center" title="Super Admin (workspace owner)">
+                            <StatusPill status="admin" label="SUPER ADMIN" />
+                          </div>
+                        ) : isAdminMember(m) ? (
+                          <div className="inline-flex items-center">
                             <StatusPill status="admin" label="ADMIN" />
                           </div>
-                        ) : isAdmin ? (
-                          <MemberRoleDropdown
-                            email={m.email}
-                            currentRole={m.projectRole}
-                            onSelect={handleRoleSelect}
-                            isUpdating={updatingRoleEmail === m.email}
-                            rowIndex={index}
-                            totalRows={members.length}
-                          />
                         ) : (
+                          // Read-only: roles are changed from the ⋮ menu → Edit Role.
                           <StatusPill status={m.projectRole && m.projectRole !== 'Unassigned' ? m.projectRole : 'Developer'} />
                         )}
                       </td>
@@ -712,6 +638,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({
                                 );
                               }}
                               onRemove={(mem) => setMemberToRemove(mem)}
+                              canManage={!isPrimaryOwner && !isSelf && (isSuperAdmin || !isAdminMember(m))}
                               rowIndex={index}
                               totalRows={members.length}
                             />
@@ -954,6 +881,12 @@ export const MembersTab: React.FC<MembersTabProps> = ({
                 disabled={updatingRoleEmail === memberToEditRole.email}
                 onClick={async () => {
                   if (!selectedNewRole || !memberToEditRole) return;
+                  if (selectedNewRole === ADMIN_ROLE || isAdminMember(memberToEditRole)) {
+                    const target = memberToEditRole;
+                    setMemberToEditRole(null);
+                    requestRoleChange(target.email, selectedNewRole);
+                    return;
+                  }
                   await handleRoleSelect(memberToEditRole.email, selectedNewRole);
                   setMemberToEditRole(null);
                 }}
@@ -991,7 +924,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({
                 Select Project Role
               </label>
               <div className="grid grid-cols-1 gap-2">
-                {ROLE_OPTIONS.map((r) => {
+                {(isSuperAdmin ? [ADMIN_ROLE, ...ROLE_OPTIONS] : ROLE_OPTIONS).map((r) => {
                   const isSelected = selectedNewRole === r;
                   return (
                     <button
@@ -1014,6 +947,24 @@ export const MembersTab: React.FC<MembersTabProps> = ({
           </div>
         </Modal>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingAdminChange)}
+        onClose={() => setPendingAdminChange(null)}
+        onConfirm={async () => {
+          const change = pendingAdminChange;
+          setPendingAdminChange(null);
+          if (change) await handleRoleSelect(change.email, change.role).catch(() => {});
+        }}
+        title={pendingAdminChange?.grant ? 'Grant Admin access?' : 'Remove Admin access?'}
+        message={
+          pendingAdminChange?.grant
+            ? `${pendingAdminChange.name} will get full access to every project, member approvals and role changes. Only you (Super Admin) can remove it later.`
+            : `${pendingAdminChange?.name || ''} will lose Admin access and become ${pendingAdminChange?.role || ''}. Their access will follow the Roles & Permissions matrix.`
+        }
+        confirmLabel={pendingAdminChange?.grant ? 'Make Admin' : 'Remove Admin'}
+        variant={pendingAdminChange?.grant ? 'warning' : 'danger'}
+      />
 
       <MemberDetailModal
         isOpen={!!selectedMember}

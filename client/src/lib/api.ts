@@ -21,6 +21,7 @@ export const ENDPOINTS = {
   MEMBERS: '/members',
   SETTINGS: '/settings',
   PROJECTS: '/projects',
+  ROLES: '/roles',
 } as const;
 
 export interface RequestOptions extends RequestInit {

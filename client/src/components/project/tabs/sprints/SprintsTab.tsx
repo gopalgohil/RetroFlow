@@ -729,7 +729,7 @@ export const SprintsTab: React.FC<SprintsTabProps> = ({
             }
           }}
           title={`Delete ${sprintToDelete.name}?`}
-          message={`Are you sure you want to delete "${sprintToDelete.name}"? This sprint and its configuration will be permanently removed from this project.`}
+          message={`Are you sure you want to delete "${sprintToDelete.name}"? This sprint and its configuration will be permanently removed from this project. Its action items (including Done ones) will also be deleted for everyone they are assigned to.`}
           confirmLabel="Delete Sprint"
           cancelLabel="Cancel"
           variant="danger"

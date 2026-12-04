@@ -573,7 +573,7 @@ export function useDashboardData(activeTab: DashboardTab, searchQuery: string) {
         setMembers((prev) =>
           prev.map((m) =>
             m.email.toLowerCase() === email.toLowerCase()
-              ? { ...m, projectRole: newRole }
+              ? { ...m, projectRole: newRole, role: newRole === 'Admin' ? 'Admin' : 'Team Member' }
               : m
           )
         );

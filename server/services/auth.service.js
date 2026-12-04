@@ -8,6 +8,7 @@ import { generateToken } from '../utils/token.js';
 import { verifyFirebaseIdToken } from '../utils/firebaseToken.js';
 import emailService from './email.service.js';
 import { isSuperAdmin, getSuperAdminEmail } from '../config/admin.config.js';
+import permissionService from './permission.service.js';
 import { isAllowedCompanyEmail } from '../validations/auth.js';
 import env from '../config/env.js';
 
@@ -286,6 +287,8 @@ class AuthService {
         projectRole: effectiveRole,
         status: user.status || 'approved',
         isApproved: Boolean(user.role === 'admin' || isSuperAdmin(user.email) || user.isApproved),
+        isSuperAdmin: isSuperAdmin(user.email),
+        permissions: await permissionService.anywherePermissionList(user),
       },
       token,
     };
@@ -386,6 +389,8 @@ class AuthService {
       projectRole: effectiveProjectRole,
       status: user.status || (isAdmin || user.isApproved ? 'approved' : 'pending'),
       isApproved: Boolean(isAdmin || user.isApproved),
+      isSuperAdmin: isSuperAdmin(user.email),
+        permissions: await permissionService.anywherePermissionList(user),
       activeProjectsCount: userProjects.length,
       activeProjects: userProjects.map((p) => ({ id: p._id?.toString() || p.id, key: p.key, name: p.name })),
     };
@@ -576,6 +581,8 @@ class AuthService {
         status: user.status || 'approved',
         isVerified: user.isVerified,
         isApproved: Boolean(isAdmin || user.isApproved || user.status === 'approved'),
+        isSuperAdmin: isSuperAdmin(user.email),
+        permissions: await permissionService.anywherePermissionList(user),
         avatar: user.avatar,
       },
     };

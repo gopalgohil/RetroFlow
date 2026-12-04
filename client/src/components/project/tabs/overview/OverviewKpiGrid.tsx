@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Clock, CheckCircle2, Users } from 'lucide-react';
+import { AlertTriangle, Clock, CheckCircle2, Users } from 'lucide-react';
 import { Project, Sprint } from '@/types/project';
 import { MetricCard } from '@/components/ui';
 
@@ -59,15 +59,27 @@ export const OverviewKpiGrid: React.FC<OverviewKpiGridProps> = ({
   const isTrulyCompleted = hasNewerActiveSprint || isExpired;
   const daysRemaining = activeSprint && !isTrulyCompleted ? Math.max(0, Math.min(totalSprintDays, rawRemaining)) : 0;
 
+  // Sprint is still active but its end date has passed: show it as ended instead of "0 Days remaining".
+  const isOverdue = Boolean(activeSprint && effectiveEndDate && isExpired && !hasNewerActiveSprint);
+  const daysOverdue = Math.max(0, -rawRemaining);
+  const overdueLabel = daysOverdue === 0 ? 'today' : `${daysOverdue} day${daysOverdue !== 1 ? 's' : ''} ago`;
+
+  const timelineValue = !activeSprint
+    ? 'No Sprint'
+    : isOverdue
+      ? 'Ended'
+      : `${daysRemaining} Day${daysRemaining !== 1 ? 's' : ''}`;
+  const timelineUnit = !activeSprint ? '' : isOverdue ? overdueLabel : 'remaining';
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 
       <MetricCard
         title="Sprint Timeline"
-        value={activeSprint ? `${daysRemaining} Day${daysRemaining !== 1 ? 's' : ''}` : 'No Sprint'}
-        unit={activeSprint ? 'remaining' : ''}
-        icon={<Clock className="w-4 h-4" />}
-        variant={activeSprint ? 'indigo' : 'default'}
+        value={isOverdue ? <span className="text-rose-600 dark:text-rose-400">{timelineValue}</span> : timelineValue}
+        unit={timelineUnit}
+        icon={isOverdue ? <AlertTriangle className="w-4 h-4" /> : <Clock className="w-4 h-4" />}
+        variant={isOverdue ? 'danger' : activeSprint ? 'indigo' : 'default'}
         progress={
           activeSprint
             ? {
@@ -77,7 +89,15 @@ export const OverviewKpiGrid: React.FC<OverviewKpiGridProps> = ({
               }
             : undefined
         }
-        subtitle={!activeSprint ? 'No active sprint running for this project.' : undefined}
+        subtitle={
+          !activeSprint ? (
+            'No active sprint running for this project.'
+          ) : isOverdue ? (
+            <span className="text-rose-600 dark:text-rose-400 font-medium">
+              Sprint end date has passed. Complete the sprint or extend its end date from Sprints &amp; Retros.
+            </span>
+          ) : undefined
+        }
       />
 
       <MetricCard

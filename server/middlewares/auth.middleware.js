@@ -5,7 +5,7 @@ import { verifyToken } from '../utils/token.js';
 import User from '../models/User.js';
 import { isSuperAdmin } from '../config/admin.config.js';
 import { isAllowedCompanyEmail } from '../validations/auth.js';
-import { isWorkspaceAdmin, isManagerInAnyProject } from '../utils/projectRole.js';
+import permissionService from '../services/permission.service.js';
 
 const COMPANY_EMAIL_ONLY_MESSAGE =
   'Access restricted: Only official @digiflux.io or @internal.digiflux.io accounts are allowed.';
@@ -115,11 +115,11 @@ export const requireManagerOrAdmin = asyncHandler(async (req, res, next) => {
     throw ApiError.unauthorized('Authentication required to access analytics.');
   }
 
-  // Manager rights come from project membership (Manager in at least one project), not the global role field.
-  const isManager = isWorkspaceAdmin(user) || (await isManagerInAnyProject(user));
+  // Dynamic: "analytics.view" from the workspace role or the user's role in any project.
+  const isManager = await permissionService.hasPermissionAnywhere(user, 'analytics.view');
 
   if (!isManager) {
-    throw ApiError.forbidden('Access denied. Retro Analytics is reserved strictly for Workspace Administrators and Managers.');
+    throw ApiError.forbidden('Access denied. Your role does not have access to Retro Analytics.');
   }
 
   next();
@@ -140,6 +140,17 @@ export const requireAdmin = asyncHandler(async (req, res, next) => {
     throw ApiError.forbidden('Access denied. This resource is reserved strictly for Workspace Administrators.');
   }
 
+  next();
+});
+
+export const requireSuperAdmin = asyncHandler(async (req, res, next) => {
+  const user = req.user;
+  if (!user) {
+    throw ApiError.unauthorized('Authentication required to access this resource.');
+  }
+  if (!isSuperAdmin((user.email || '').toLowerCase().trim())) {
+    throw ApiError.forbidden('Access denied. Roles & Permissions is reserved for the Super Admin.');
+  }
   next();
 });
 
