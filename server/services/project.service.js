@@ -1053,6 +1053,11 @@ class ProjectService {
       (m) => m.email?.toLowerCase().trim() !== leadEmail
     );
 
+    await permissionService.assertAssignableRole(leadRole);
+    for (const m of otherMembers) {
+      if (m.role) await permissionService.assertAssignableRole(m.role);
+    }
+
     const creatorEmail = creatorUser?.email?.toLowerCase().trim();
 
     const isCreatorAdmin = creatorUser && (
@@ -1929,6 +1934,7 @@ class ProjectService {
         isSuperAdmin(currentUser.email?.toLowerCase()));
 
     const requestedRole = memberData.role || 'Developer';
+    await permissionService.assertAssignableRole(requestedRole);
     if (!isAdmin && (requestedRole === 'Manager' || requestedRole === 'Project Lead')) {
       const error = new Error('Access Denied: Only workspace administrators can assign Manager or Project Lead roles.');
       error.statusCode = 403;
@@ -2049,6 +2055,7 @@ class ProjectService {
         isSuperAdmin(currentUser.email?.toLowerCase()));
 
     await permissionService.assertProjectPermission(project, currentUser, 'members.change_role', 'Access Denied: Your role cannot change member roles in this project.');
+    await permissionService.assertAssignableRole(newRole);
 
     if (!isAdmin && (newRole === 'Manager' || newRole === 'Project Lead')) {
       const error = new Error('Access Denied: Only workspace administrators can assign Manager or Project Lead roles.');

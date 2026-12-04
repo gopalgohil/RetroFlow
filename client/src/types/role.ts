@@ -30,3 +30,11 @@ export interface RolePayload {
   description?: string;
   permissions?: string[];
 }
+
+/** A role that can be given to a member; `value` is the string stored on the member. */
+export interface AssignableRole {
+  name: string;
+  label: string;
+  type: RoleType;
+  value: string;
+}

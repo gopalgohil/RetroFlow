@@ -2,7 +2,15 @@
 export type ProjectType = 'scrum' | 'kanban';
 export type SprintCadence = '1_week' | '2_weeks' | '3_weeks' | 'custom';
 export type ProjectHealthStatus = 'on_track' | 'at_risk' | 'delayed';
-export type ProjectMemberRole = 'Manager' | 'Developer' | 'QA' | 'QA / Tester' | 'DevOps' | 'Project Lead';
+// Built-in roles, plus any custom role label created on the Roles & Permissions page.
+export type ProjectMemberRole =
+  | 'Manager'
+  | 'Developer'
+  | 'QA'
+  | 'QA / Tester'
+  | 'DevOps'
+  | 'Project Lead'
+  | (string & {});
 
 export interface ProjectMember {
   id: string;

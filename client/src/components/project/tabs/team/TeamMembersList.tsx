@@ -6,6 +6,7 @@ import { Project, ProjectMemberRole } from '@/types/project';
 import { ProjectApiService } from '@/services/projectApi';
 import { UserAvatar, StatusPill, Modal } from '@/components/ui';
 import { notifyError } from '@/lib/notify';
+import { useAssignableRoles } from '@/hooks/useAssignableRoles';
 
 export interface TeamMembersListProps {
   project: Project;
@@ -53,6 +54,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
   }, [isAdmin, currentUserRole]);
 
   const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
+  const { memberRoles, leadRoles, options: allRoleOptions } = useAssignableRoles(isAdminUser);
 
   const [memberToRemove, setMemberToRemove] = useState<Project['members'][0] | null>(null);
   const [isRemovingMember, setIsRemovingMember] = useState(false);
@@ -207,26 +209,20 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                             } ${updatingMemberId === member.id ? 'opacity-50 cursor-wait' : ''}`}
                             title="Change project member role dynamically"
                           >
-                            {isAdminUser ? (
-                              <>
-                                <option value="Manager" className="dark:bg-[#12151c]">Manager</option>
-                                <option value="Project Lead" className="dark:bg-[#12151c]">Project Lead</option>
-                                <option value="Developer" className="dark:bg-[#12151c]">Developer</option>
-                                <option value="QA" className="dark:bg-[#12151c]">QA</option>
-                                <option value="DevOps" className="dark:bg-[#12151c]">DevOps</option>
-                              </>
-                            ) : isLeadMember ? (
-                              <>
-                                <option value="Manager" className="dark:bg-[#12151c]">Manager</option>
-                                <option value="Project Lead" className="dark:bg-[#12151c]">Project Lead</option>
-                              </>
-                            ) : (
-                              <>
-                                <option value="Developer" className="dark:bg-[#12151c]">Developer</option>
-                                <option value="QA" className="dark:bg-[#12151c]">QA</option>
-                                <option value="DevOps" className="dark:bg-[#12151c]">DevOps</option>
-                              </>
-                            )}
+                            {(() => {
+                              const choices = isAdminUser ? allRoleOptions : isLeadMember ? leadRoles : memberRoles;
+                              return (
+                                <>
+                                  {/* Keep the current role visible even if it is not in the list */}
+                                  {member.role && !choices.some((r) => r.value === member.role) && (
+                                    <option value={member.role} className="dark:bg-[#12151c]">{member.role}</option>
+                                  )}
+                                  {choices.map((r) => (
+                                    <option key={r.name} value={r.value} className="dark:bg-[#12151c]">{r.value}</option>
+                                  ))}
+                                </>
+                              );
+                            })()}
                           </select>
                           <span className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1.5 text-slate-400 text-[10px]">
                             ▾

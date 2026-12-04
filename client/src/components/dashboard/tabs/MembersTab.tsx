@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { TeamMember, PaginationMeta } from '@/types/retro';
 import { useDebounce } from '@/hooks/useDebounce';
+import { useAssignableRoles } from '@/hooks/useAssignableRoles';
 import { UserAvatar, StatusPill, ConfirmDialog } from '@/components/ui';
 import { Modal } from '@/components/ui/Modal';
 import { MemberDetailModal } from '@/components/dashboard/MemberDetailModal';
@@ -48,7 +49,6 @@ interface MembersTabProps {
   isSuperAdmin?: boolean;
 }
 
-const ROLE_OPTIONS = ['Developer', 'QA', 'Manager', 'DevOps', 'Project Lead'];
 const ADMIN_ROLE = 'Admin';
 
 // "Last active" text: recent activity reads as normal text, long inactivity is muted.
@@ -228,6 +228,9 @@ export const MembersTab: React.FC<MembersTabProps> = ({
   const isAdminMember = (m: TeamMember) => m.projectRole === ADMIN_ROLE || m.role === ADMIN_ROLE;
 
   // Granting or removing Admin asks for confirmation first.
+  // Workspace roles are set by Admins only, so every assignable role is offered.
+  const ROLE_OPTIONS = useAssignableRoles(true).options.map((r) => r.value);
+
   const requestRoleChange = (memberEmail: string, newRole: string) => {
     const member = members.find((x) => x.email?.toLowerCase() === memberEmail.toLowerCase());
     const wasAdmin = member ? isAdminMember(member) : false;

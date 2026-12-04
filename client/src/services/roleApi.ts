@@ -1,5 +1,5 @@
 import { api, ENDPOINTS } from '@/lib/api';
-import { Role, PermissionCatalog, RolePayload } from '@/types/role';
+import { Role, PermissionCatalog, RolePayload, AssignableRole } from '@/types/role';
 
 interface Wrapped<T> {
   data: T;
@@ -10,6 +10,12 @@ export class RoleApiService {
   static async getCatalog(): Promise<PermissionCatalog> {
     const res = await api.get<Wrapped<PermissionCatalog>>(`${ENDPOINTS.ROLES}/catalog`);
     return res.data;
+  }
+
+  /** Roles any signed-in user can pick in a role dropdown. */
+  static async listAssignable(): Promise<AssignableRole[]> {
+    const res = await api.get<Wrapped<AssignableRole[]>>(`${ENDPOINTS.ROLES}/assignable`);
+    return Array.isArray(res.data) ? res.data : [];
   }
 
   static async listRoles(): Promise<Role[]> {

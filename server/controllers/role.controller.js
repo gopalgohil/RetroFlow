@@ -1,6 +1,7 @@
 import { asyncHandler } from '../middlewares/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import roleService from '../services/role.service.js';
+import permissionService from '../services/permission.service.js';
 
 class RoleController {
   getCatalog = asyncHandler(async (req, res) => {
@@ -10,6 +11,11 @@ class RoleController {
   listRoles = asyncHandler(async (req, res) => {
     const roles = await roleService.listRoles();
     return ApiResponse.ok(res, roles, 'Roles fetched');
+  });
+
+  listAssignable = asyncHandler(async (req, res) => {
+    const roles = await permissionService.assignableRoles();
+    return ApiResponse.ok(res, roles, 'Assignable roles fetched');
   });
 
   getRole = asyncHandler(async (req, res) => {

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PermissionCatalog, Role } from '@/types/role';
 import { RoleApiService } from '@/services/roleApi';
+import { invalidateAssignableRoles } from '@/hooks/useAssignableRoles';
 import { getErrorMessage } from '@/lib/notify';
 import { PermissionCheckbox } from './PermissionCheckbox';
 
@@ -129,6 +130,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({ catalog, role, onCancel,
       const saved = isCreate
         ? await RoleApiService.createRole({ name: cleanName, label: cleanLabel, description: description.trim(), permissions })
         : await RoleApiService.updateRole(role!._id, { label: cleanLabel, description: description.trim(), permissions });
+      invalidateAssignableRoles();
       onSaved(saved);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to save role. Please try again.'));

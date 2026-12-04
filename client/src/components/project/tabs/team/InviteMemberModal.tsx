@@ -7,6 +7,7 @@ import { ProjectApiService, MembersApiService } from '@/services/projectApi';
 import { Modal } from '@/components/ui';
 import { validateEmailAddress } from '@/lib/validations/auth';
 import { getErrorMessage } from '@/lib/notify';
+import { useAssignableRoles } from '@/hooks/useAssignableRoles';
 
 export interface InviteMemberModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
   const [isAdminUser, setIsAdminUser] = useState(
     isAdmin ?? (currentUserRole?.toLowerCase() === 'admin')
   );
+  const { options: roleOptions } = useAssignableRoles(isAdminUser);
 
   useEffect(() => {
     if (isAdmin !== undefined) {
@@ -258,15 +260,9 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             onChange={(e) => setInviteRole(e.target.value as ProjectMemberRole)}
             className="w-full px-3 py-2 bg-slate-50 dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.08] rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
           >
-            <option value="Developer" className="dark:bg-[#12151c]">Developer</option>
-            <option value="QA" className="dark:bg-[#12151c]">QA</option>
-            <option value="DevOps" className="dark:bg-[#12151c]">DevOps</option>
-            {isAdminUser && (
-              <>
-                <option value="Manager" className="dark:bg-[#12151c]">Manager</option>
-                <option value="Project Lead" className="dark:bg-[#12151c]">Project Lead</option>
-              </>
-            )}
+            {roleOptions.map((r) => (
+              <option key={r.name} value={r.value} className="dark:bg-[#12151c]">{r.value}</option>
+            ))}
           </select>
           {!isAdminUser && (
             <p className="text-[11px] text-slate-400 dark:text-slate-500 pt-0.5">

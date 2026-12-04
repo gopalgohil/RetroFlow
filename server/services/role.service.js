@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 import Role from '../models/Role.js';
+import Project from '../models/Project.js';
+import User from '../models/User.js';
 import { ApiError } from '../utils/ApiError.js';
 import {
   PERMISSION_MODULES,
@@ -10,6 +12,9 @@ import {
 import permissionService from './permission.service.js';
 
 const ROLE_NAME_RX = /^[a-z][a-z0-9_]{1,39}$/;
+
+const escapeRx = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const exactRx = (v) => new RegExp(`^${escapeRx(v.trim())}$`, 'i');
 
 const cleanPermissions = (permissions) =>
   Array.from(new Set((Array.isArray(permissions) ? permissions : []).filter(isValidPermissionKey)));
@@ -97,10 +102,16 @@ class RoleService {
       throw ApiError.forbidden('The Workspace Admin role is locked and cannot be edited.');
     }
 
+    let renamedFrom = null;
     if (payload.label !== undefined) {
       const label = payload.label.toString().trim();
       if (label.length < 2 || label.length > 50) {
         throw ApiError.badRequest('Role label must be between 2 and 50 characters.');
+      }
+      if (label.toLowerCase() !== role.label.toLowerCase()) {
+        const clash = await Role.findOne({ _id: { $ne: role._id }, label: exactRx(label) }).lean();
+        if (clash) throw ApiError.conflict(`Another role is already labelled "${label}".`);
+        renamedFrom = role.label;
       }
       role.label = label;
     }
@@ -113,6 +124,20 @@ class RoleService {
     // Role "name" is the stable identifier and cannot be renamed.
     role.updatedBy = actorEmail;
     await role.save();
+
+    // Custom roles are stored on members by label, so carry a label change over to them.
+    // (Built-in roles are stored as "Manager", "QA"... and resolve by name, so they need nothing.)
+    if (renamedFrom && role.type === 'custom') {
+      const rx = exactRx(renamedFrom);
+      await Promise.all([
+        Project.updateMany(
+          { 'members.role': rx },
+          { $set: { 'members.$[m].role': role.label } },
+          { arrayFilters: [{ 'm.role': rx }] }
+        ),
+        User.updateMany({ projectRole: rx }, { $set: { projectRole: role.label } }),
+      ]);
+    }
     permissionService.invalidate();
     return role.toObject();
   }
@@ -122,6 +147,20 @@ class RoleService {
     if (!role) throw ApiError.notFound('Role not found');
     if (role.type !== 'custom') {
       throw ApiError.forbidden('System roles cannot be deleted.');
+    }
+    // Members holding a deleted role would silently fall back to Developer, so refuse instead.
+    const matchers = [exactRx(role.label), exactRx(role.name)];
+    const [projectsUsing, usersUsing] = await Promise.all([
+      Project.countDocuments({ 'members.role': { $in: matchers } }),
+      User.countDocuments({ projectRole: { $in: matchers } }),
+    ]);
+    if (projectsUsing || usersUsing) {
+      const parts = [];
+      if (usersUsing) parts.push(`${usersUsing} member${usersUsing === 1 ? '' : 's'} (workspace role)`);
+      if (projectsUsing) parts.push(`${projectsUsing} project${projectsUsing === 1 ? '' : 's'}`);
+      throw ApiError.conflict(
+        `"${role.label}" is still assigned in ${parts.join(' and ')}. Give those members another role first.`
+      );
     }
     await role.deleteOne();
     permissionService.invalidate();

@@ -27,6 +27,7 @@ const ROLE_ALIASES = {
   developer: 'developer',
   qa: 'qa_engineer',
   'qa engineer': 'qa_engineer',
+  'qa / tester': 'qa_engineer',
   tester: 'qa_engineer',
   devops: 'devops',
   'devops engineer': 'devops',
@@ -35,6 +36,18 @@ const ROLE_ALIASES = {
 };
 
 const DEFAULT_ROLE = 'developer';
+
+// Roles that are never picked from a role dropdown.
+const NON_ASSIGNABLE = new Set(['admin', 'pending_approval']);
+
+// Built-in roles → the role string already stored on members and users.
+const SYSTEM_ROLE_VALUES = [
+  ['manager', 'Manager'],
+  ['project_lead', 'Project Lead'],
+  ['developer', 'Developer'],
+  ['qa_engineer', 'QA'],
+  ['devops', 'DevOps'],
+];
 const toSlug = (s) => norm(s).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
 class PermissionService {
@@ -54,21 +67,74 @@ class PermissionService {
         // Lazy import avoids a circular import (role.service → permission.service).
         const { default: roleService } = await import('./role.service.js');
         await roleService.ensureSystemRoles();
-        const roles = await Role.find({}, 'name label permissions').lean();
+        const roles = await Role.find({}, 'name label type permissions createdAt').lean();
         const byName = new Map();
         const byLabel = new Map();
+        const labelToName = new Map();
         for (const r of roles) {
           const perms = new Set(r.permissions || []);
           byName.set(r.name, perms);
           byLabel.set(norm(r.label), perms);
+          labelToName.set(norm(r.label), r.name);
         }
-        this.cache = { byName, byLabel, loadedAt: Date.now() };
+        this.cache = { byName, byLabel, labelToName, roles, loadedAt: Date.now() };
         return this.cache;
       })().finally(() => {
         this.loading = null;
       });
     }
     return this.loading;
+  }
+
+  /**
+   * Role.name a role string resolves to ("QA" → "qa_engineer", "Scrum Master" → "scrum_master"),
+   * or null when it matches no role. Unlike permissionsForRoleString there is no Developer fallback.
+   */
+  async resolveRoleName(roleString) {
+    const { byName, labelToName } = await this.loadRoles();
+    const r = norm(roleString);
+    if (!r) return null;
+    const aliased = ROLE_ALIASES[r];
+    if (aliased && byName.has(aliased)) return aliased;
+    if (byName.has(toSlug(r))) return toSlug(r);
+    return labelToName.get(r) || null;
+  }
+
+  /** True when the string names a role that can be given to a member (not Admin / Pending). */
+  async isAssignableRole(roleString) {
+    const name = await this.resolveRoleName(roleString);
+    return Boolean(name) && !NON_ASSIGNABLE.has(name);
+  }
+
+  /**
+   * Roles that can be given to members, with the string to store for each. Built-in roles keep
+   * the strings already stored on members ("Manager", "QA"...); custom roles store their label.
+   */
+  async assignableRoles() {
+    const { roles } = await this.loadRoles();
+    const order = SYSTEM_ROLE_VALUES.map(([name]) => name);
+    return roles
+      .filter((r) => !NON_ASSIGNABLE.has(r.name))
+      .map((r) => {
+        const sys = SYSTEM_ROLE_VALUES.find(([name]) => name === r.name);
+        return { name: r.name, label: r.label, type: r.type, value: sys ? sys[1] : r.label, createdAt: r.createdAt };
+      })
+      .sort((a, b) => {
+        const ia = order.indexOf(a.name);
+        const ib = order.indexOf(b.name);
+        if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        return new Date(a.createdAt) - new Date(b.createdAt);
+      })
+      .map(({ createdAt, ...rest }) => rest);
+  }
+
+  /** Throws 400 when the role string is not a role that can be given to a member. */
+  async assertAssignableRole(roleString) {
+    if (!(await this.isAssignableRole(roleString))) {
+      const err = new Error(`"${(roleString || '').toString().trim()}" is not a valid role. Pick a role from the Roles & Permissions list.`);
+      err.statusCode = 400;
+      throw err;
+    }
   }
 
   isAdmin(user) {

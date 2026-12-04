@@ -22,6 +22,7 @@ import {
 import { Project, ProjectMemberRole } from '@/types/project';
 import ProjectApiService from '@/services/projectApi';
 import { validateEmailAddress } from '@/lib/validations/auth';
+import { useAssignableRoles } from '@/hooks/useAssignableRoles';
 
 interface ShareProjectModalProps {
   isOpen: boolean;
@@ -46,6 +47,15 @@ export const ShareProjectModal: React.FC<ShareProjectModalProps> = ({
   const [externalName, setExternalName] = useState('');
   const [externalEmail, setExternalEmail] = useState('');
   const [externalRole, setExternalRole] = useState<ProjectMemberRole>('Developer');
+  const [isAdminUser] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return JSON.parse(localStorage.getItem('retroflow_user') || 'null')?.role?.toLowerCase() === 'admin';
+    } catch {
+      return false;
+    }
+  });
+  const { options: roleOptions } = useAssignableRoles(isAdminUser);
   const [isAddingExternal, setIsAddingExternal] = useState(false);
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -432,10 +442,9 @@ export const ShareProjectModal: React.FC<ShareProjectModalProps> = ({
                       onChange={(e) => setExternalRole(e.target.value as ProjectMemberRole)}
                       className="w-full px-3 py-2 rounded-lg text-xs bg-white dark:bg-[#141720] border border-slate-200 dark:border-white/[0.08] text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#88c958]/20 focus:border-[#88c958]"
                     >
-                      <option value="Developer" className="dark:bg-[#141720]">Developer</option>
-                      <option value="QA" className="dark:bg-[#141720]">QA Engineer</option>
-                      <option value="Manager" className="dark:bg-[#141720]">Project Manager</option>
-                      <option value="Viewer" className="dark:bg-[#141720]">Viewer / Stakeholder</option>
+                      {roleOptions.map((r) => (
+                        <option key={r.name} value={r.value} className="dark:bg-[#141720]">{r.label}</option>
+                      ))}
                     </select>
                   </div>
                 </div>

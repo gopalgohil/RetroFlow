@@ -1,3 +1,4 @@
+import permissionService from './permission.service.js';
 import User from '../models/User.js';
 import RetroBoard from '../models/RetroBoard.js';
 import Project from '../models/Project.js';
@@ -287,6 +288,7 @@ class MembersService {
     const cleanRole = (role || 'Developer').trim();
     const wantsAdmin = cleanRole.toLowerCase() === 'admin';
     const actorIsSuperAdmin = Boolean(actor && isSuperAdmin((actor.email || '').toLowerCase().trim()));
+    if (!wantsAdmin) await permissionService.assertAssignableRole(cleanRole);
 
     const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const user = await User.findOne({ email: new RegExp(`^${escapedEmail}$`, 'i') });
@@ -329,6 +331,11 @@ class MembersService {
   }
 
   async approveMember(adminUserId, emailOrId, assignedRole) {
+    // The approve button sends the role shown in the list, which may be a label like "Pending";
+    // only a real assignable role is saved, otherwise the user keeps their current role.
+    if (assignedRole && !(await permissionService.isAssignableRole(assignedRole))) {
+      assignedRole = null;
+    }
     const cleanEmail = (emailOrId || '').toLowerCase().trim();
     const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const emailRegex = new RegExp(`^${escapedEmail}$`, 'i');

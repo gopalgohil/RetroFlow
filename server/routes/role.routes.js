@@ -4,8 +4,10 @@ import { protect, requireAdmin } from '../middlewares/auth.middleware.js';
 
 const router = Router();
 
-// Roles & Permissions is restricted to the Super Admin.
-// Super Admin and every Admin they have granted access to.
+// Any signed-in user may read the roles that can be assigned (for role dropdowns).
+router.get('/assignable', protect, roleController.listAssignable);
+
+// Managing roles & permissions is restricted to Workspace Admins.
 router.use(protect, requireAdmin);
 
 router.get('/catalog', roleController.getCatalog);

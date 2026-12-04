@@ -5,6 +5,7 @@ import { Check, Loader2, Lock, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, X }
 import { ConfirmDialog } from '@/components/ui';
 import { PermissionCatalog, Role, RoleType } from '@/types/role';
 import { RoleApiService } from '@/services/roleApi';
+import { invalidateAssignableRoles } from '@/hooks/useAssignableRoles';
 import { getErrorMessage, notifyError } from '@/lib/notify';
 import { RoleEditor } from './roles/RoleEditor';
 
@@ -75,6 +76,7 @@ export const RolesTab: React.FC = () => {
     setIsDeleting(true);
     try {
       await RoleApiService.deleteRole(roleToDelete._id);
+      invalidateAssignableRoles();
       setRoles((prev) => prev.filter((r) => r._id !== roleToDelete._id));
       showNotice(`Role "${roleToDelete.label}" deleted.`);
     } catch (err) {
