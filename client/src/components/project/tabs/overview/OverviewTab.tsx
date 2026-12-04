@@ -48,32 +48,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     project.activeSprint ||
     (project.sprints || [])[0];
 
-  const totalTasks = activeSprint?.items?.length || 0;
-  const completedTasks = activeSprint?.items?.filter((it) => it.status === 'done').length || 0;
-  const todoTasks = totalTasks - completedTasks;
-  const totalMembers = project.members?.length || 0;
-
-  const leadOrManager =
-    project.members?.find((m) => (m.role || '').toLowerCase() === 'manager') ||
-    project.members?.find((m) => (m.role || '').toLowerCase() === 'project lead') ||
-    project.lead;
-  const leadRoleLabel =
-    leadOrManager && 'role' in leadOrManager && (leadOrManager.role || '').toLowerCase() === 'project lead'
-      ? 'Lead'
-      : 'Manager';
-  const leadDisplayName = leadOrManager?.name || 'Assigned Manager';
-
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       <OverviewKpiGrid
         project={project}
         activeSprint={activeSprint}
-        totalTasks={totalTasks}
-        completedTasks={completedTasks}
-        todoTasks={todoTasks}
-        totalMembers={totalMembers}
-        leadRoleLabel={leadRoleLabel}
-        leadDisplayName={leadDisplayName}
+        onViewUnassigned={() => onNavigateToTab('retros')}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -1,31 +1,55 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, Clock, CheckCircle2, Users } from 'lucide-react';
-import { Project, Sprint } from '@/types/project';
+import { AlertTriangle, Clock, CheckCircle2, UserX } from 'lucide-react';
+import { BacklogItem, Project, Sprint } from '@/types/project';
 import { MetricCard } from '@/components/ui';
 
 export interface OverviewKpiGridProps {
   project?: Project;
   activeSprint?: Sprint;
-  totalTasks: number;
-  completedTasks: number;
-  todoTasks: number;
-  totalMembers: number;
-  leadRoleLabel: string;
-  leadDisplayName: string;
+  /** Opens the tab where unassigned items can be given an owner. */
+  onViewUnassigned?: () => void;
 }
+
+const isUnassigned = (item: BacklogItem) => {
+  const name = (item.assignee?.name || '').trim().toLowerCase();
+  const email = (item.assignee?.email || '').trim();
+  return !email && (!name || name === 'unassigned');
+};
+
+const isOverdueItem = (item: BacklogItem, todayMs: number) =>
+  Boolean(item.dueDate) && item.status !== 'done' && new Date(item.dueDate as string).getTime() < todayMs;
 
 export const OverviewKpiGrid: React.FC<OverviewKpiGridProps> = ({
   project,
   activeSprint,
-  totalTasks,
-  completedTasks,
-  todoTasks,
-  totalMembers,
-  leadRoleLabel,
-  leadDisplayName,
+  onViewUnassigned,
 }) => {
+  // Every action item in the project, across all sprints (an item lives in one sprint at a time;
+  // de-duplicate by id just in case).
+  const allItems = React.useMemo(() => {
+    const byId = new Map<string, BacklogItem>();
+    for (const sprint of project?.sprints || []) {
+      for (const item of sprint.items || []) {
+        if (item?.id && !byId.has(item.id)) byId.set(item.id, item);
+      }
+    }
+    return Array.from(byId.values());
+  }, [project?.sprints]);
+
+  const todayMs = new Date().setHours(0, 0, 0, 0);
+  const overall = {
+    total: allItems.length,
+    todo: allItems.filter((i) => i.status === 'todo' || !i.status).length,
+    inProgress: allItems.filter((i) => i.status === 'in_progress').length,
+    inReview: allItems.filter((i) => i.status === 'in_review').length,
+    done: allItems.filter((i) => i.status === 'done').length,
+  };
+  // Unassigned = still open and nobody owns it.
+  const unassignedOpen = allItems.filter((i) => i.status !== 'done' && isUnassigned(i));
+  const unassignedOverdue = unassignedOpen.filter((i) => isOverdueItem(i, todayMs)).length;
+
   // Dynamically link with the active or matching retrospective to ensure timeline dates and remaining days are 100% synchronized
   const linkedRetro = project?.retrospectives?.find((r) => {
     if (!activeSprint) return false;
@@ -101,36 +125,51 @@ export const OverviewKpiGrid: React.FC<OverviewKpiGridProps> = ({
       />
 
       <MetricCard
-        title="Tasks Progress"
-        value={activeSprint ? `${completedTasks} / ${totalTasks}` : '0 / 0'}
+        title="Overall Action Items"
+        value={`${overall.done} / ${overall.total}`}
         unit="completed"
         icon={<CheckCircle2 className="w-4 h-4" />}
-        variant={activeSprint && completedTasks === totalTasks && totalTasks > 0 ? 'success' : 'indigo'}
+        variant={overall.total > 0 && overall.done === overall.total ? 'success' : 'indigo'}
         progress={
-          activeSprint
-            ? {
-                current: completedTasks,
-                total: totalTasks || 1,
-                label: `${totalTasks} sprint items`,
-              }
+          overall.total > 0
+            ? { current: overall.done, total: overall.total, label: 'All sprints' }
             : undefined
         }
         subtitle={
-          !activeSprint
-            ? 'No active sprint in progress.'
-            : totalTasks === 0
-            ? 'No tasks assigned in this sprint yet.'
-            : `${todoTasks} remaining task${todoTasks !== 1 ? 's' : ''} in active cycle.`
+          overall.total === 0
+            ? 'No action items in this project yet.'
+            : `${overall.todo} To Do · ${overall.inProgress} In Progress · ${overall.inReview} In Review · ${overall.done} Done`
         }
       />
 
       <MetricCard
-        title="Team Roster"
-        value={totalMembers}
-        unit={`contributor${totalMembers !== 1 ? 's' : ''}`}
-        icon={<Users className="w-4 h-4" />}
-        variant="violet"
-        subtitle={`${leadRoleLabel}: ${leadDisplayName}`}
+        title="Unassigned Action Items"
+        value={
+          unassignedOpen.length > 0 ? (
+            <span className="text-amber-600 dark:text-amber-400">{unassignedOpen.length}</span>
+          ) : (
+            0
+          )
+        }
+        unit={unassignedOpen.length === 1 ? 'item' : 'items'}
+        icon={<UserX className="w-4 h-4" />}
+        variant={unassignedOpen.length > 0 ? 'warning' : 'success'}
+        onClick={unassignedOpen.length > 0 ? onViewUnassigned : undefined}
+        subtitle={
+          unassignedOpen.length === 0 ? (
+            <span className="text-emerald-600 dark:text-emerald-400 font-medium">All open items have an owner ✓</span>
+          ) : (
+            <>
+              Need an owner
+              {unassignedOverdue > 0 && (
+                <span className="text-rose-600 dark:text-rose-400 font-medium"> · {unassignedOverdue} overdue</span>
+              )}
+              {onViewUnassigned && (
+                <span className="block mt-1 font-semibold text-[#3d8318] dark:text-[#88c958]">Assign now →</span>
+              )}
+            </>
+          )
+        }
       />
     </div>
   );

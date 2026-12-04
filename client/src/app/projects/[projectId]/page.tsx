@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -274,6 +274,46 @@ function ProjectDetailContent() {
       window.dispatchEvent(new CustomEvent('retroflow_active_project_changed', { detail: up }));
     }
   };
+
+  // Quietly reload the project so changes made by other people (e.g. a member unassigning
+  // themselves) show up: when the Overview tab is opened and when the browser tab regains focus.
+  const handleProjectUpdatedRef = useRef(handleProjectUpdated);
+  useEffect(() => {
+    handleProjectUpdatedRef.current = handleProjectUpdated;
+  });
+  const lastSilentRefreshRef = useRef(0);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastSilentRefreshRef.current < 5000) return; // at most once every 5s
+      lastSilentRefreshRef.current = now;
+      const requestedId = projectId;
+      ProjectApiService.getProjectById(requestedId)
+        .then((p) => {
+          if (!p) return;
+          const sameProject =
+            p.id === requestedId || p.key?.toLowerCase() === requestedId.toLowerCase();
+          if (sameProject) handleProjectUpdatedRef.current(p);
+        })
+        .catch(() => {
+          // Silent: the normal load path already reports errors.
+        });
+    };
+
+    if (activeTab === 'overview') refresh();
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [activeTab, projectId]);
 
   const handleTabChange = (newTab: 'overview' | 'sprints' | 'retros' | 'team') => {
     const targetTab = newTab === 'sprints' ? 'retros' : newTab;
