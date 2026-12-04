@@ -34,7 +34,7 @@ function DashboardContent({ initialUser, initialProject }: DashboardClientProps)
   const router = useRouter();
   const { isCollapsed } = useSidebar();
 
-  const { activeTab, switchTab, isTransitioning } = useDashboardTabs();
+  const { activeTab, switchTab, isTransitioning, reselectCount } = useDashboardTabs();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -528,7 +528,7 @@ function DashboardContent({ initialUser, initialProject }: DashboardClientProps)
 
               {activeTab === 'roles' && (
                 isAdmin ? (
-                  <RolesTab />
+                  <RolesTab resetSignal={reselectCount} />
                 ) : (
                   <div className="p-12 rounded-3xl bg-white dark:bg-[#0e1015] border border-slate-200/80 dark:border-white/[0.08] text-center space-y-4 max-w-md mx-auto shadow-xs">
                     <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center font-bold text-2xl mx-auto shadow-2xs">

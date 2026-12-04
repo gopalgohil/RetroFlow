@@ -28,12 +28,24 @@ const TYPE_BADGE: Record<RoleType, { label: string; className: string }> = {
 
 type View = { mode: 'list' } | { mode: 'create' } | { mode: 'edit'; role: Role };
 
-export const RolesTab: React.FC = () => {
+interface RolesTabProps {
+  /** Changes when "Roles & Permissions" is clicked in the sidebar while already open. */
+  resetSignal?: number;
+}
+
+export const RolesTab: React.FC<RolesTabProps> = ({ resetSignal = 0 }) => {
   const [catalog, setCatalog] = useState<PermissionCatalog | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [view, setView] = useState<View>({ mode: 'list' });
+
+  // Clicking the sidebar item again closes the editor and shows the roles list.
+  const [lastResetSignal, setLastResetSignal] = useState(resetSignal);
+  if (resetSignal !== lastResetSignal) {
+    setLastResetSignal(resetSignal);
+    setView({ mode: 'list' });
+  }
   const [roleToDelete, setRoleToDelete] = useState<Role | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

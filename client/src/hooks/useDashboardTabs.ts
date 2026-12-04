@@ -25,6 +25,8 @@ export function useDashboardTabs({
 
   const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  // Bumped when the already-open tab is clicked again, so a tab can go back to its main view.
+  const [reselectCount, setReselectCount] = useState(0);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -45,7 +47,10 @@ export function useDashboardTabs({
 
   const switchTab = useCallback(
     (targetTab: string) => {
-      if (targetTab === activeTab) return;
+      if (targetTab === activeTab) {
+        setReselectCount((n) => n + 1);
+        return;
+      }
       if (!DASHBOARD_TABS.includes(targetTab as DashboardTab)) return;
 
       const validTab = targetTab as DashboardTab;
@@ -66,6 +71,7 @@ export function useDashboardTabs({
     activeTab,
     switchTab,
     isTransitioning,
+    reselectCount,
   };
 }
 
