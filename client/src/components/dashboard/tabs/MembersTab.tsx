@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { TeamMember, PaginationMeta } from '@/types/retro';
 import { useDebounce } from '@/hooks/useDebounce';
-import { useAssignableRoles } from '@/hooks/useAssignableRoles';
+import { useAssignableRoles, useRoleLabel } from '@/hooks/useAssignableRoles';
 import { UserAvatar, StatusPill, ConfirmDialog } from '@/components/ui';
 import { Modal } from '@/components/ui/Modal';
 import { MemberDetailModal } from '@/components/dashboard/MemberDetailModal';
@@ -230,6 +230,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({
   // Granting or removing Admin asks for confirmation first.
   // Workspace roles are set by Admins only, so every assignable role is offered.
   const ROLE_OPTIONS = useAssignableRoles(true).options.map((r) => r.value);
+  const roleLabel = useRoleLabel();
 
   const requestRoleChange = (memberEmail: string, newRole: string) => {
     const member = members.find((x) => x.email?.toLowerCase() === memberEmail.toLowerCase());
@@ -547,7 +548,10 @@ export const MembersTab: React.FC<MembersTabProps> = ({
                           </div>
                         ) : (
                           // Read-only: roles are changed from the ⋮ menu → Edit Role.
-                          <StatusPill status={m.projectRole && m.projectRole !== 'Unassigned' ? m.projectRole : 'Developer'} />
+                          <StatusPill
+                            status={m.projectRole && m.projectRole !== 'Unassigned' ? m.projectRole : 'Developer'}
+                            label={roleLabel(m.projectRole && m.projectRole !== 'Unassigned' ? m.projectRole : 'Developer')}
+                          />
                         )}
                       </td>
 
@@ -791,7 +795,10 @@ export const MembersTab: React.FC<MembersTabProps> = ({
                     <span>{memberToRemove.projectsCount} {memberToRemove.projectsCount === 1 ? 'Project' : 'Projects'}</span>
                   </span>
                 )}
-                <StatusPill status={memberToRemove.projectRole && memberToRemove.projectRole !== 'Unassigned' ? memberToRemove.projectRole : memberToRemove.role || 'Developer'} />
+                <StatusPill
+                  status={memberToRemove.projectRole && memberToRemove.projectRole !== 'Unassigned' ? memberToRemove.projectRole : memberToRemove.role || 'Developer'}
+                  label={roleLabel(memberToRemove.projectRole && memberToRemove.projectRole !== 'Unassigned' ? memberToRemove.projectRole : memberToRemove.role || 'Developer')}
+                />
               </div>
             </div>
           </div>
@@ -940,7 +947,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({
                           : 'border-slate-200 dark:border-white/[0.08] hover:bg-slate-50 dark:hover:bg-white/[0.04] text-slate-700 dark:text-slate-300'
                       }`}
                     >
-                      <span>{r}</span>
+                      <span>{r === ADMIN_ROLE ? r : roleLabel(r)}</span>
                       {isSelected && <Check className="w-4 h-4 text-[#5cb028] dark:text-[#88c958]" />}
                     </button>
                   );
@@ -963,7 +970,7 @@ export const MembersTab: React.FC<MembersTabProps> = ({
         message={
           pendingAdminChange?.grant
             ? `${pendingAdminChange.name} will get full access to every project, member approvals and role changes. Only you (Super Admin) can remove it later.`
-            : `${pendingAdminChange?.name || ''} will lose Admin access and become ${pendingAdminChange?.role || ''}. Their access will follow the Roles & Permissions matrix.`
+            : `${pendingAdminChange?.name || ''} will lose Admin access and become ${roleLabel(pendingAdminChange?.role)}. Their access will follow the Roles & Permissions matrix.`
         }
         confirmLabel={pendingAdminChange?.grant ? 'Make Admin' : 'Remove Admin'}
         variant={pendingAdminChange?.grant ? 'warning' : 'danger'}

@@ -168,7 +168,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({ catalog, role, onCancel,
       {isLocked && (
         <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-semibold">
           <Lock className="w-4 h-4 shrink-0 mt-px" />
-          The Workspace Admin role always has every permission. It is locked and cannot be edited.
+          The Super Admin role always has every permission. It is locked and cannot be edited.
         </div>
       )}
 

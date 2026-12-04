@@ -6,7 +6,7 @@ import { Project, ProjectMemberRole } from '@/types/project';
 import { ProjectApiService } from '@/services/projectApi';
 import { UserAvatar, StatusPill, Modal } from '@/components/ui';
 import { notifyError } from '@/lib/notify';
-import { useAssignableRoles } from '@/hooks/useAssignableRoles';
+import { useAssignableRoles, useRoleLabel } from '@/hooks/useAssignableRoles';
 
 export interface TeamMembersListProps {
   project: Project;
@@ -55,6 +55,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
 
   const [updatingMemberId, setUpdatingMemberId] = useState<string | null>(null);
   const { memberRoles, leadRoles, options: allRoleOptions } = useAssignableRoles(isAdminUser);
+  const roleLabel = useRoleLabel();
 
   const [memberToRemove, setMemberToRemove] = useState<Project['members'][0] | null>(null);
   const [isRemovingMember, setIsRemovingMember] = useState(false);
@@ -187,7 +188,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                       const isManagerOrLead = member.role === 'Manager' || member.role === 'Project Lead';
 
                       if (!isAdminUser && (isLeadMember || isManagerOrLead)) {
-                        return <StatusPill status={member.role} />;
+                        return <StatusPill status={member.role} label={roleLabel(member.role)} />;
                       }
 
                       return (
@@ -215,10 +216,10 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                                 <>
                                   {/* Keep the current role visible even if it is not in the list */}
                                   {member.role && !choices.some((r) => r.value === member.role) && (
-                                    <option value={member.role} className="dark:bg-[#12151c]">{member.role}</option>
+                                    <option value={member.role} className="dark:bg-[#12151c]">{roleLabel(member.role)}</option>
                                   )}
                                   {choices.map((r) => (
-                                    <option key={r.name} value={r.value} className="dark:bg-[#12151c]">{r.value}</option>
+                                    <option key={r.name} value={r.value} className="dark:bg-[#12151c]">{r.label}</option>
                                   ))}
                                 </>
                               );
@@ -231,7 +232,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                       );
                     })()
                   ) : (
-                    <StatusPill status={member.role} />
+                    <StatusPill status={member.role} label={roleLabel(member.role)} />
                   )}
                 </td>
                 <td className="px-6 py-4">
@@ -328,7 +329,7 @@ export const TeamMembersList: React.FC<TeamMembersListProps> = ({
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <StatusPill status={memberToRemove.role || 'Developer'} />
+                <StatusPill status={memberToRemove.role || 'Developer'} label={roleLabel(memberToRemove.role || 'Developer')} />
               </div>
             </div>
           </div>

@@ -63,7 +63,7 @@ const MEMBER_BASE = [
 export const SYSTEM_ROLES = [
   {
     name: 'admin',
-    label: 'Workspace Admin',
+    label: 'Super Admin',
     type: 'super_admin',
     description: 'Full access to every module. Locked and cannot be edited.',
     permissions: ALL_PERMISSION_KEYS,

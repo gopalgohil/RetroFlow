@@ -156,9 +156,7 @@ export const OverviewKpiGrid: React.FC<OverviewKpiGridProps> = ({
         variant={unassignedOpen.length > 0 ? 'warning' : 'success'}
         onClick={unassignedOpen.length > 0 ? onViewUnassigned : undefined}
         subtitle={
-          unassignedOpen.length === 0 ? (
-            <span className="text-emerald-600 dark:text-emerald-400 font-medium">All open items have an owner ✓</span>
-          ) : (
+          unassignedOpen.length === 0 ? undefined : (
             <>
               Need an owner
               {unassignedOverdue > 0 && (

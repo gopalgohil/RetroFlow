@@ -22,7 +22,7 @@ import {
 import { Project, ProjectMemberRole } from '@/types/project';
 import ProjectApiService from '@/services/projectApi';
 import { validateEmailAddress } from '@/lib/validations/auth';
-import { useAssignableRoles } from '@/hooks/useAssignableRoles';
+import { useAssignableRoles, useRoleLabel } from '@/hooks/useAssignableRoles';
 
 interface ShareProjectModalProps {
   isOpen: boolean;
@@ -56,6 +56,7 @@ export const ShareProjectModal: React.FC<ShareProjectModalProps> = ({
     }
   });
   const { options: roleOptions } = useAssignableRoles(isAdminUser);
+  const roleLabel = useRoleLabel();
   const [isAddingExternal, setIsAddingExternal] = useState(false);
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -352,7 +353,7 @@ export const ShareProjectModal: React.FC<ShareProjectModalProps> = ({
                             : 'bg-[#eaf5e3] dark:bg-[#88c958]/15 text-[#3d8318] dark:text-[#88c958] border border-[#cdeac0] dark:border-[#88c958]/30'
                         }`}
                       >
-                        {member.role}
+                        {roleLabel(member.role)}
                       </span>
                     </label>
                   );

@@ -261,7 +261,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             className="w-full px-3 py-2 bg-slate-50 dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.08] rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
           >
             {roleOptions.map((r) => (
-              <option key={r.name} value={r.value} className="dark:bg-[#12151c]">{r.value}</option>
+              <option key={r.name} value={r.value} className="dark:bg-[#12151c]">{r.label}</option>
             ))}
           </select>
           {!isAdminUser && (

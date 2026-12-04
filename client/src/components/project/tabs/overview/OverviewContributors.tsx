@@ -4,6 +4,7 @@ import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { ProjectMember } from '@/types/project';
 import { UserAvatar, StatusPill } from '@/components/ui';
+import { useRoleLabel } from '@/hooks/useAssignableRoles';
 
 export interface OverviewContributorsProps {
   members: ProjectMember[];
@@ -18,6 +19,7 @@ export const OverviewContributors: React.FC<OverviewContributorsProps> = ({
   canManageProject,
   onViewTeam,
 }) => {
+  const roleLabel = useRoleLabel();
   return (
     <div className="p-6 rounded-2xl bg-white dark:bg-[#0e1015] border border-slate-200/90 dark:border-white/[0.08] shadow-xs space-y-4">
       <div className="flex items-center justify-between">
@@ -53,7 +55,7 @@ export const OverviewContributors: React.FC<OverviewContributorsProps> = ({
             />
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{member.name}</p>
-              <StatusPill status={member.role} />
+              <StatusPill status={member.role} label={roleLabel(member.role)} />
             </div>
           </div>
         ))}

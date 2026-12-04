@@ -14,6 +14,7 @@ import {
 import { Modal } from '@/components/ui/Modal';
 import { UserAvatar } from '@/components/ui';
 import { TeamMember } from '@/types/retro';
+import { useRoleLabel } from '@/hooks/useAssignableRoles';
 
 interface MemberDetailModalProps {
   member: TeamMember | null;
@@ -31,6 +32,7 @@ export const MemberDetailModal: React.FC<MemberDetailModalProps> = ({
 }) => {
   const [copiedEmail, setCopiedEmail] = useState(false);
 
+  const roleLabel = useRoleLabel();
   if (!member) return null;
 
   const emailLower = member.email?.toLowerCase().trim();
@@ -184,8 +186,8 @@ export const MemberDetailModal: React.FC<MemberDetailModalProps> = ({
               {isPrimaryOwner
                 ? 'Admin'
                 : member.projectRole && member.projectRole !== 'Unassigned'
-                ? member.projectRole
-                : 'Developer'}
+                ? roleLabel(member.projectRole)
+                : roleLabel('Developer')}
             </p>
           </div>
         </div>

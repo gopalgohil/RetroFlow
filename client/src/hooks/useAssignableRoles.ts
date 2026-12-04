@@ -68,3 +68,39 @@ export function useAssignableRoles(isAdmin: boolean) {
     leadRoles,
   };
 }
+
+// Role strings stored on members that don't match a role's value/label/name directly.
+const ROLE_ALIASES: Record<string, string> = {
+  'project manager': 'manager',
+  'team lead': 'project_lead',
+  'tech lead': 'project_lead',
+  lead: 'project_lead',
+  'qa engineer': 'qa_engineer',
+  'qa / tester': 'qa_engineer',
+  tester: 'qa_engineer',
+  'devops engineer': 'devops',
+};
+
+const slug = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
+/** Finds the role a stored role string ("QA", "Manager", "Scrum Master") refers to. */
+export function findRole(roles: AssignableRole[], roleString?: string | null): AssignableRole | undefined {
+  const r = (roleString || '').toLowerCase().trim();
+  if (!r) return undefined;
+  const byAlias = ROLE_ALIASES[r];
+  return (
+    roles.find((x) => x.value.toLowerCase() === r) ||
+    roles.find((x) => x.label.toLowerCase() === r) ||
+    roles.find((x) => x.name === slug(r)) ||
+    (byAlias ? roles.find((x) => x.name === byAlias) : undefined)
+  );
+}
+
+/**
+ * Returns a function that turns a stored role string into the label set on the Roles & Permissions
+ * page, so renaming a role there shows up everywhere. Unknown strings are returned unchanged.
+ */
+export function useRoleLabel() {
+  const { options } = useAssignableRoles(true);
+  return (roleString?: string | null) => findRole(options, roleString)?.label || roleString || '';
+}

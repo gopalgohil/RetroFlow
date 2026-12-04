@@ -22,7 +22,7 @@ import {
 import { ProjectApiService, MembersApiService } from '@/services/projectApi';
 import { api, ENDPOINTS } from '@/lib/api';
 import { Modal, StatusPill, UserAvatar } from '@/components/ui';
-import { useAssignableRoles } from '@/hooks/useAssignableRoles';
+import { useAssignableRoles, useRoleLabel } from '@/hooks/useAssignableRoles';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -52,6 +52,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
 }) => {
   const [isAdminUser, setIsAdminUser] = useState(isAdmin ?? false);
   const { options: roleOptions } = useAssignableRoles(isAdminUser);
+  const roleLabel = useRoleLabel();
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
   const [isKeyManuallyEdited, setIsKeyManuallyEdited] = useState(false);
@@ -953,7 +954,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                   className="w-full px-2.5 py-2 bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.08] hover:border-[#88c958]/60 dark:hover:border-[#88c958]/60 rounded-xl text-xs font-semibold text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#88c958] cursor-pointer min-h-[42px] shadow-2xs transition-colors"
                 >
                   {roleOptions.map((r) => (
-                    <option key={r.name} value={r.value} className="bg-white dark:bg-[#12151c] text-slate-900 dark:text-white">{r.value}</option>
+                    <option key={r.name} value={r.value} className="bg-white dark:bg-[#12151c] text-slate-900 dark:text-white">{r.label}</option>
                   ))}
                 </select>
               </div>
@@ -997,10 +998,10 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                       className="appearance-none text-[11px] font-semibold tracking-tight pl-2 pr-5 py-0.5 rounded-md bg-[#88c958]/15 text-[#88c958] border border-[#88c958]/30 hover:bg-[#88c958]/25 focus:outline-none focus:ring-1 focus:ring-[#88c958] cursor-pointer transition-colors"
                     >
                       {m.role && !roleOptions.some((r) => r.value === m.role) && (
-                        <option value={m.role} className="bg-white dark:bg-[#12151c] text-slate-900 dark:text-white font-medium">{m.role}</option>
+                        <option value={m.role} className="bg-white dark:bg-[#12151c] text-slate-900 dark:text-white font-medium">{roleLabel(m.role)}</option>
                       )}
                       {roleOptions.map((r) => (
-                        <option key={r.name} value={r.value} className="bg-white dark:bg-[#12151c] text-slate-900 dark:text-white font-medium">{r.value}</option>
+                        <option key={r.name} value={r.value} className="bg-white dark:bg-[#12151c] text-slate-900 dark:text-white font-medium">{r.label}</option>
                       ))}
                     </select>
                     <ChevronDown className="w-3 h-3 text-[#88c958] absolute right-1 pointer-events-none" />

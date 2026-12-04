@@ -29,6 +29,17 @@ class RoleService {
     if (!this.seedPromise) {
       this.seedPromise = (async () => {
         for (const sys of SYSTEM_ROLES) {
+          if (sys.type === 'super_admin') {
+            // The Super Admin role is locked in the UI, so it always follows the config
+            // (label, description and the full permission list).
+            const { name, ...fields } = sys;
+            await Role.updateOne(
+              { name },
+              { $set: fields, $setOnInsert: { name, createdBy: 'system' } },
+              { upsert: true }
+            );
+            continue;
+          }
           await Role.updateOne(
             { name: sys.name },
             { $setOnInsert: { ...sys, createdBy: 'system' } },
@@ -99,7 +110,7 @@ class RoleService {
     const role = await Role.findById(mongoose.Types.ObjectId.isValid(id) ? id : null);
     if (!role) throw ApiError.notFound('Role not found');
     if (role.type === 'super_admin') {
-      throw ApiError.forbidden('The Workspace Admin role is locked and cannot be edited.');
+      throw ApiError.forbidden('The Super Admin role is locked and cannot be edited.');
     }
 
     let renamedFrom = null;

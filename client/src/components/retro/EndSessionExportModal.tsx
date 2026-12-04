@@ -22,6 +22,7 @@ import { RetroTopic, StickyCard } from '@/types/retro';
 import { useRetroProjectIntegration } from '@/hooks/useRetroProjectIntegration';
 import { api, ENDPOINTS } from '@/lib/api';
 import { Modal } from '@/components/ui';
+import { useRoleLabel } from '@/hooks/useAssignableRoles';
 
 export interface EndSessionExportModalProps {
   isOpen: boolean;
@@ -125,6 +126,7 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
     });
   }, [cards, topics]);
 
+  const roleLabel = useRoleLabel();
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedSprintId, setSelectedSprintId] = useState<string>('');
 
@@ -987,7 +989,7 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
                                 <option value="" className="dark:bg-[#141720]">Unassigned</option>
                                 {assignableMembers.map((m) => (
                                   <option key={m.id || m.email || m.name} value={m.name} className="dark:bg-[#141720]">
-                                    {m.name} ({m.role})
+                                    {m.name} ({roleLabel(m.role)})
                                   </option>
                                 ))}
                               </select>
