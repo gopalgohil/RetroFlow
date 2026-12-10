@@ -94,6 +94,7 @@ export function useRetroSession(shareToken: string): UseRetroSessionReturn {
 
             if (res.data?.token) {
               localStorage.setItem('retroflow_token', res.data.token);
+              updateRetroSocketAuth(res.data.token);
             }
 
             if (storedGuest) {

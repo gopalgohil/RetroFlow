@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import RetroBoard from '../models/RetroBoard.js';
 import Project from '../models/Project.js';
@@ -113,9 +114,12 @@ export function initRetroSocket(io) {
             const email = (decoded.email || '').toLowerCase().trim();
             let userName = decoded.name;
             // Load the current role from the DB so permission checks use fresh data, not the token.
-            const u = await User.findOne(
-              decoded.id ? { _id: decoded.id } : { email }
-            ).select('name email role projectRole status isApproved').lean();
+            const userQuery = decoded.id && mongoose.Types.ObjectId.isValid(decoded.id)
+              ? { _id: decoded.id }
+              : { email };
+            const u = await User.findOne(userQuery)
+              .select('name email role projectRole status isApproved')
+              .lean();
             if ((!userName || (email && userName === email.split('@')[0])) && u?.name) userName = u.name;
             socket.user = {
               id: decoded.id || decoded._id,
@@ -126,6 +130,7 @@ export function initRetroSocket(io) {
               status: u?.status,
               isApproved: u?.isApproved,
               isGuest: Boolean(decoded.isGuest),
+              isTokenVerified: true,
             };
           }
         } catch (tokenErr) {
@@ -170,6 +175,7 @@ export function initRetroSocket(io) {
               status: sameUser ? socket.user.status : undefined,
               isApproved: sameUser ? socket.user.isApproved : undefined,
               isGuest: Boolean(decoded.isGuest),
+              isTokenVerified: true,
             };
           }
         } catch (e) {}
@@ -593,7 +599,7 @@ export function initRetroSocket(io) {
     }
 
     function checkCanAccessRetro(board, linkedProj, user) {
-      if (!user || user.isGuest) return false;
+      if (!user || !user.isTokenVerified) return false;
       const userEmail = (user.email || '').toLowerCase().trim();
       if (!userEmail) return false;
 
