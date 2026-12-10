@@ -5,6 +5,7 @@ import Project from '../models/Project.js';
 import { isSuperAdmin } from '../config/admin.config.js';
 import permissionService from '../services/permission.service.js';
 import cronService from '../services/cron.service.js';
+import actionItemExportService from '../services/actionItemExport.service.js';
 
 class ProjectController {
   getAllProjects = asyncHandler(async (req, res) => {
@@ -228,6 +229,23 @@ class ProjectController {
       req.user
     );
     return ApiResponse.ok(res, project, 'Project member role updated successfully.');
+  });
+
+  sendCsv(res, { filename, csv }) {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+    return res.send(csv);
+  }
+
+  exportProjectActionItemsCsv = asyncHandler(async (req, res) => {
+    const result = await actionItemExportService.exportProject(req.params.id, req.user);
+    return this.sendCsv(res, result);
+  });
+
+  exportAllActionItemsCsv = asyncHandler(async (req, res) => {
+    const result = await actionItemExportService.exportAll(req.user);
+    return this.sendCsv(res, result);
   });
 
   exportActionItems = asyncHandler(async (req, res) => {

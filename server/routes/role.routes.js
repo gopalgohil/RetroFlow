@@ -12,6 +12,7 @@ router.use(protect, requireAdmin);
 
 router.get('/catalog', roleController.getCatalog);
 router.get('/', roleController.listRoles);
+router.get('/audit-log', roleController.listAuditLog);
 router.get('/:id', roleController.getRole);
 router.post('/', roleController.createRole);
 router.put('/:id', roleController.updateRole);

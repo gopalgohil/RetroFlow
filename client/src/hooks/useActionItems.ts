@@ -153,6 +153,38 @@ export function useActionItems({
     [updatingItemId, notify, canMarkDone]
   );
 
+  const handleAssigneeChange = useCallback(
+    async (
+      item: EnrichedActionItem,
+      assignee: { name: string; email?: string; avatar?: string } | null
+    ) => {
+      if (!item.projectId || !item.sprintId || updatingItemId === item.id) return;
+
+      const prevAssignee = item.assignee;
+      const prevGivenBy = item.givenBy;
+      const assignerName = (user?.name || '').trim();
+      const apply = (a: EnrichedActionItem['assignee'], givenBy?: string) => (i: EnrichedActionItem) =>
+        i.id === item.id ? { ...i, assignee: a, ...(givenBy ? { givenBy } : {}) } : i;
+
+      setUpdatingItemId(item.id);
+      setItems((prev) => prev.map(apply(assignee || undefined, assignee ? assignerName : undefined)));
+      setBaseItems((prev) => prev.map(apply(assignee || undefined, assignee ? assignerName : undefined)));
+
+      try {
+        await ProjectApiService.updateSprintItemAssignee(item.projectId, item.sprintId, item.id, assignee);
+        notify(assignee ? `Assigned to ${assignee.name}` : 'Action item unassigned');
+      } catch (err) {
+        console.error('[useActionItems] Assign failed:', err);
+        setItems((prev) => prev.map(apply(prevAssignee, prevGivenBy)));
+        setBaseItems((prev) => prev.map(apply(prevAssignee, prevGivenBy)));
+        notify('Failed to update assignee. Please try again.');
+      } finally {
+        setUpdatingItemId(null);
+      }
+    },
+    [updatingItemId, user?.name]
+  );
+
   const handleCycleStatus = useCallback(
     (item: EnrichedActionItem) => {
       const nextStatus: Record<string, 'todo' | 'in_progress' | 'in_review' | 'done'> = canMarkDone
@@ -311,6 +343,7 @@ export function useActionItems({
     hasActiveFilters,
     clearAllFilters,
     handleStatusChange,
+    handleAssigneeChange,
     handleCycleStatus,
   };
 }

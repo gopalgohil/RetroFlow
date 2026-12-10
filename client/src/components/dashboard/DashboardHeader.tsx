@@ -5,6 +5,7 @@ import { Menu, LogOut, ChevronDown, User as UserIcon } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
 import { MyProfileModal } from './MyProfileModal';
+import { useRoleLabel } from '@/hooks/useAssignableRoles';
 
 interface DashboardHeaderProps {
   searchQuery?: string;
@@ -30,6 +31,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   onUserUpdated,
   isSessionsTab = false,
 }) => {
+  const roleLabel = useRoleLabel();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -125,7 +127,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   {activeUser.name || 'User'}
                 </p>
                 <p suppressHydrationWarning className="text-[11px] font-medium text-slate-400 dark:text-slate-400 capitalize leading-tight">
-                  {displayRole}
+                  {roleLabel(displayRole)}
                 </p>
               </div>
 
@@ -165,7 +167,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                                       : 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                             }`}
                         >
-                          {displayRole}
+                          {roleLabel(displayRole)}
                         </span>
                       </div>
                       <p

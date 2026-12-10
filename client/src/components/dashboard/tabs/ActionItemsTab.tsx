@@ -12,6 +12,7 @@ import {
 } from './action-items';
 import type { ActionItemsQuickFilter, ActionItemsSortMode } from './action-items';
 import type { EnrichedActionItem } from '@/types/project';
+import { DownloadCsvButton } from '@/components/project/DownloadCsvButton';
 
 interface ActionItemsTabProps {
   user?: { name: string; email: string; role?: string; projectRole?: string } | null;
@@ -90,6 +91,7 @@ export const ActionItemsTab: React.FC<ActionItemsTabProps> = ({
     hasActiveFilters,
     clearAllFilters,
     handleStatusChange,
+    handleAssigneeChange,
     handleCycleStatus,
   } = useActionItems({ user, isAdmin, isManager, onActionItemsCountChange, canMarkDone });
 
@@ -285,6 +287,8 @@ export const ActionItemsTab: React.FC<ActionItemsTabProps> = ({
           </p>
         </div>
 
+        {isSuperOrWorkspaceAdmin && <DownloadCsvButton label="Download all projects (CSV)" />}
+
         {(isAdmin || isManager) && (
           <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#0e1015] border border-slate-200/80 dark:border-white/[0.08] shrink-0 self-start sm:self-auto">
             {[
@@ -344,9 +348,9 @@ export const ActionItemsTab: React.FC<ActionItemsTabProps> = ({
           />
         ) : (
           <div className="rounded-2xl bg-white dark:bg-[#0e1015] border border-slate-200/90 dark:border-white/[0.08] shadow-xs">
-            <div className="hidden md:grid grid-cols-[minmax(0,1fr)_11rem_10rem_9rem] gap-4 px-5 py-2.5 border-b border-slate-200/80 dark:border-white/[0.08] text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <div className="hidden md:grid grid-cols-[minmax(0,1fr)_12rem_10rem_9rem] gap-4 px-5 py-2.5 border-b border-slate-200/80 dark:border-white/[0.08] text-xs font-semibold text-slate-500 dark:text-slate-400">
               <span>Action item</span>
-              <span>Assigned by</span>
+              <span>Assignee</span>
               <span>Due</span>
               <span className="text-right pr-1">Status</span>
             </div>
@@ -358,6 +362,8 @@ export const ActionItemsTab: React.FC<ActionItemsTabProps> = ({
                   isUpdating={updatingItemId === item.id}
                   onStatusChange={handleStatusChange}
                   canMarkDone={canMarkDone}
+                  canAssign={canMarkDone}
+                  onAssigneeChange={handleAssigneeChange}
                 />
               ))}
             </div>

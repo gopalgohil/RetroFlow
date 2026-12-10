@@ -2,15 +2,24 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Calendar, ChevronDown, Check, User } from 'lucide-react';
+import { Calendar, ChevronDown, Check, User, UserPlus } from 'lucide-react';
 import { EnrichedActionItem } from '@/types/project';
+import { ProjectApiService } from '@/services/projectApi';
 
 interface ActionItemCardProps {
   item: EnrichedActionItem;
   isUpdating: boolean;
   onStatusChange: (item: EnrichedActionItem, status: 'todo' | 'in_progress' | 'in_review' | 'done') => void;
   canMarkDone?: boolean;
+  /** Admin / Manager: show the assignee dropdown. */
+  canAssign?: boolean;
+  onAssigneeChange?: (
+    item: EnrichedActionItem,
+    assignee: { name: string; email?: string; avatar?: string } | null
+  ) => void;
 }
+
+type AssignableMember = { name: string; email?: string; avatar?: string };
 
 const PRIORITY_CONFIG: Record<
   string,
@@ -57,6 +66,13 @@ const getProjectAvatarColor = (seed: string) => {
   return PROJECT_AVATAR_COLORS[Math.abs(hash) % PROJECT_AVATAR_COLORS.length];
 };
 
+const formatStatusDate = (iso?: string | null): string => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
 const getAssigneeInitials = (name?: string, avatar?: string): string => {
   if (name && name.trim()) {
     const parts = name.trim().split(/\s+/);
@@ -74,6 +90,8 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
   isUpdating,
   onStatusChange,
   canMarkDone = false,
+  canAssign = false,
+  onAssigneeChange,
 }) => {
   const isDone = item.status === 'done';
   const isInProgress = item.status === 'in_progress';
@@ -95,6 +113,46 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isStatusOpen]);
+
+  const [isAssignOpen, setIsAssignOpen] = useState(false);
+  const [members, setMembers] = useState<AssignableMember[] | null>(null);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const assignRef = useRef<HTMLDivElement>(null);
+  // Direct retro cards are not sprint items, so they cannot be reassigned from here.
+  const assignable = canAssign && Boolean(onAssigneeChange) && !item.isDirectRetroCard && Boolean(item.projectId && item.sprintId);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (assignRef.current && !assignRef.current.contains(e.target as Node)) {
+        setIsAssignOpen(false);
+      }
+    };
+    if (isAssignOpen) document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isAssignOpen]);
+
+  const openAssign = async () => {
+    const next = !isAssignOpen;
+    setIsAssignOpen(next);
+    if (!next || members || !item.projectId) return;
+    setMembersLoading(true);
+    try {
+      const project = await ProjectApiService.getProjectById(item.projectId);
+      const list: AssignableMember[] = (project.members || []).map((m) => ({
+        name: m.name,
+        email: m.email,
+        avatar: m.avatar,
+      }));
+      if (project.lead && !list.some((m) => m.email?.toLowerCase() === project.lead?.email?.toLowerCase())) {
+        list.unshift({ name: project.lead.name, email: project.lead.email, avatar: project.lead.avatar });
+      }
+      setMembers(list);
+    } catch {
+      setMembers([]);
+    } finally {
+      setMembersLoading(false);
+    }
+  };
 
   const assigneeName = item.assignee?.name || 'Unassigned';
   const givenByName = item.givenBy || item.managerName;
@@ -189,7 +247,7 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
 
   return (
     <div
-      className={`group relative px-4 sm:px-5 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_11rem_10rem_9rem] md:items-center gap-3 md:gap-4 ${
+      className={`group relative px-4 sm:px-5 py-4 transition-colors first:rounded-t-2xl last:rounded-b-2xl grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_12rem_10rem_9rem] md:items-center gap-3 md:gap-4 ${
         urgency?.isOverdue
           ? 'bg-rose-50/40 dark:bg-rose-950/10 hover:bg-rose-50/70 dark:hover:bg-rose-950/20'
           : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.02]'
@@ -276,28 +334,104 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
         </div>
       </div>
 
-      <div
-        className="flex items-center gap-2 min-w-0"
-        title={
-          item.assignee?.name
-            ? `Assigned to ${assigneeName}${givenByName ? ` by ${givenByName}` : ''}${assignmentDateSuffix}`
-            : 'No one is assigned yet'
-        }
-      >
-        {item.assignee?.name && givenByName ? (
-          <>
+      <div className="min-w-0">
+        {assignable ? (
+          <div className="relative inline-block max-w-full" ref={assignRef}>
+            <button
+              type="button"
+              disabled={isUpdating}
+              onClick={openAssign}
+              aria-haspopup="menu"
+              aria-expanded={isAssignOpen}
+              title={item.assignee?.name ? `Assigned to ${assigneeName} (click to change)` : 'Assign this action item'}
+              className="max-w-full inline-flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12151c] text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#181b24] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {item.assignee?.name ? (
+                <span className="w-6 h-6 rounded-full bg-[#5cb028] text-white dark:bg-[#88c958] dark:text-[#08090a] text-[10px] font-bold flex items-center justify-center shrink-0">
+                  {getAssigneeInitials(item.assignee.name, item.assignee.avatar)}
+                </span>
+              ) : (
+                <span className="w-6 h-6 rounded-full border border-dashed border-slate-300 dark:border-white/20 text-slate-400 flex items-center justify-center shrink-0">
+                  <UserPlus className="w-3.5 h-3.5" />
+                </span>
+              )}
+              <span className="truncate">{item.assignee?.name || 'Assign'}</span>
+              <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform ${isAssignOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {isAssignOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 top-full mt-1.5 w-56 max-h-60 overflow-y-auto rounded-xl bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.12] shadow-xl dark:shadow-[0_8px_30px_rgba(0,0,0,0.6)] py-1 z-50"
+              >
+                {membersLoading && (
+                  <div className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">Loading members…</div>
+                )}
+                {!membersLoading && members && members.length === 0 && (
+                  <div className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">No members in this project</div>
+                )}
+                {!membersLoading &&
+                  (members || []).map((m) => {
+                    const selected =
+                      Boolean(item.assignee?.email && m.email) &&
+                      item.assignee?.email?.toLowerCase() === m.email?.toLowerCase();
+                    return (
+                      <button
+                        key={m.email || m.name}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsAssignOpen(false);
+                          if (!selected) onAssigneeChange?.(item, m);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm text-left cursor-pointer transition-colors ${
+                          selected
+                            ? 'bg-[#5cb028]/10 text-[#3d8318] dark:bg-[#88c958]/15 dark:text-[#88c958] font-semibold'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/[0.05]'
+                        }`}
+                      >
+                        <span className="truncate">{m.name}</span>
+                        {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                {!membersLoading && item.assignee?.name && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsAssignOpen(false);
+                      onAssigneeChange?.(item, null);
+                    }}
+                    className="w-full px-3 py-2 text-sm text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border-t border-slate-100 dark:border-white/[0.06] cursor-pointer"
+                  >
+                    Unassign
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : item.assignee?.name ? (
+          <div
+            className="flex items-center gap-2 min-w-0"
+            title={`Assigned to ${assigneeName}${givenByName ? ` by ${givenByName}` : ''}${assignmentDateSuffix}`}
+          >
             <span className="w-7 h-7 rounded-full bg-[#5cb028] text-white dark:bg-[#88c958] dark:text-[#08090a] text-[11px] font-bold flex items-center justify-center shrink-0">
-              {getAssigneeInitials(givenByName)}
+              {getAssigneeInitials(item.assignee.name, item.assignee.avatar)}
             </span>
-            <span className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{givenByName}</span>
-          </>
+            <span className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{assigneeName}</span>
+          </div>
         ) : (
-          <>
+          <div className="flex items-center gap-2 min-w-0" title="No one is assigned yet">
             <span className="w-7 h-7 rounded-full border border-dashed border-slate-300 dark:border-white/20 text-slate-400 flex items-center justify-center shrink-0">
               <User className="w-3.5 h-3.5" />
             </span>
             <span className="text-sm text-slate-500 dark:text-slate-400">Not assigned yet</span>
-          </>
+          </div>
+        )}
+        {item.assignee?.name && givenByName && (
+          <p className="mt-0.5 pl-1.5 text-xs text-slate-500 dark:text-slate-400 truncate" title={`Assigned by ${givenByName}${assignmentDateSuffix}`}>
+            by {givenByName}
+          </p>
         )}
       </div>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRoleLabel } from '@/hooks/useAssignableRoles';
 import {
   X,
   User as UserIcon,
@@ -79,6 +80,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = ({
   user,
   onUserUpdated,
 }) => {
+  const roleLabel = useRoleLabel();
   const [activeTab, setActiveTab] = useState<'profile' | 'security'>('profile');
 
   const [name, setName] = useState(user?.name || '');
@@ -305,7 +307,7 @@ export const MyProfileModal: React.FC<MyProfileModalProps> = ({
                       : 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                   }`}
                 >
-                  {displayRole}
+                  {roleLabel(displayRole)}
                 </span>
               </div>
               <div className="flex items-center gap-2 mt-1">

@@ -14,6 +14,7 @@ import { RetroCardSkeleton } from './RetroCardSkeleton';
 import { RetrosPagination } from './RetrosPagination';
 import { DeleteRetroModal } from './DeleteRetroModal';
 import { notifyError } from '@/lib/notify';
+import { DownloadCsvButton } from '@/components/project/DownloadCsvButton';
 
 export interface RetrosTabProps {
   project: Project;
@@ -21,6 +22,7 @@ export interface RetrosTabProps {
   onProjectUpdated?: (updatedProject: Project) => void;
   canManageProject?: boolean;
   canMarkDone?: boolean;
+  canExportCsv?: boolean;
   currentUser?: any;
 }
 
@@ -30,6 +32,7 @@ export const RetrosTab: React.FC<RetrosTabProps> = ({
   onProjectUpdated,
   canManageProject = true,
   canMarkDone = false,
+  canExportCsv = false,
   currentUser = null,
 }) => {
   const [invitingSession, setInvitingSession] = useState<ShareInviteSession | null>(null);
@@ -355,8 +358,12 @@ export const RetrosTab: React.FC<RetrosTabProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
-      {canManageProject && (paginationMeta.totalItems > 0 || (project.retrospectives?.length || 0) > 0) && (
-        <div className="flex items-center justify-end">
+      {(canExportCsv || (canManageProject && (paginationMeta.totalItems > 0 || (project.retrospectives?.length || 0) > 0))) && (
+        <div className="flex items-center justify-end gap-2">
+          {canExportCsv && (
+            <DownloadCsvButton projectId={project.id || project.key} fileName={`${project.key}-action-items.csv`} />
+          )}
+          {canManageProject && (paginationMeta.totalItems > 0 || (project.retrospectives?.length || 0) > 0) && (
           <button
             type="button"
             onClick={onCreateRetroClick}
@@ -365,6 +372,7 @@ export const RetrosTab: React.FC<RetrosTabProps> = ({
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Create Retrospective</span>
           </button>
+          )}
         </div>
       )}
 

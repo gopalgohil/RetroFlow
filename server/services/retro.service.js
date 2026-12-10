@@ -75,6 +75,33 @@ class RetroService {
         throw err;
       }
 
+      if (payload.startDate && payload.endDate) {
+        const toDay = (v) => {
+          const d = new Date(v);
+          return Number.isNaN(d.getTime()) ? null : d.toISOString().split('T')[0];
+        };
+        const newStart = toDay(payload.startDate);
+        const newEnd = toDay(payload.endDate);
+        if (!newStart || !newEnd) {
+          const err = new Error('Start date and end date must be valid dates.');
+          err.statusCode = 400;
+          throw err;
+        }
+        const clash = (linkedProject.retrospectives || []).find((r) => {
+          if (!r.startDate || !r.endDate) return false;
+          const rStart = String(r.startDate).slice(0, 10);
+          const rEnd = String(r.endDate).slice(0, 10);
+          return newStart <= rEnd && newEnd >= rStart;
+        });
+        if (clash) {
+          const err = new Error(
+            `A retrospective already exists in this period ("${clash.title}", ${String(clash.startDate).slice(0, 10)} to ${String(clash.endDate).slice(0, 10)}). Please choose dates that don't overlap.`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
       const projectMemberEmails = linkedProject.members.map((m) => m.email.toLowerCase().trim());
       approvedMembers = Array.from(new Set([...approvedMembers, ...projectMemberEmails]));
 

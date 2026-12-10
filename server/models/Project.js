@@ -57,6 +57,9 @@ const backlogItemSchema = new mongoose.Schema(
     },
     givenBy: { type: String, trim: true },
     managerName: { type: String, trim: true },
+    // Set automatically whenever the status changes (see stampStatusDates in project.service.js).
+    inProgressAt: { type: Date, default: null },
+    inReviewAt: { type: Date, default: null },
     completedAt: { type: Date, default: null },
     completedBy: { type: String, trim: true, default: null },
     sourceRetroId: { type: String },
@@ -180,6 +183,8 @@ const projectRetroLinkSchema = new mongoose.Schema(
     topicsCount: { type: Number, default: 3 },
     cardsCount: { type: Number, default: 0 },
     actionItemsCount: { type: Number, default: 0 },
+    // Action cards on the retro board that nobody has been assigned to yet (not in any sprint backlog).
+    unassignedCardsCount: { type: Number, default: 0 },
     actionItemsExported: { type: Boolean, default: false },
   },
   { _id: false }

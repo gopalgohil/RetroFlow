@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useRoleLabel } from '@/hooks/useAssignableRoles';
 import {
   Trophy,
   Star,
@@ -22,6 +23,7 @@ interface TeamScoreboardTabProps {
 }
 
 export const TeamScoreboardTab: React.FC<TeamScoreboardTabProps> = ({ isAdmin = false }) => {
+  const roleLabel = useRoleLabel();
   const [data, setData] = useState<TeamScoreboardData | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -250,7 +252,7 @@ export const TeamScoreboardTab: React.FC<TeamScoreboardTabProps> = ({ isAdmin = 
               {data?.kpis.topPerformer?.name || 'No evaluations yet'}
             </p>
             <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">
-              {data?.kpis.topPerformer ? `★ ${data.kpis.topPerformer.score.toFixed(2)} (${data.kpis.topPerformer.role})` : 'Awaiting reviews'}
+              {data?.kpis.topPerformer ? `★ ${data.kpis.topPerformer.score.toFixed(2)} (${roleLabel(data.kpis.topPerformer.role)})` : 'Awaiting reviews'}
             </p>
           </div>
         </div>
@@ -359,7 +361,7 @@ export const TeamScoreboardTab: React.FC<TeamScoreboardTabProps> = ({ isAdmin = 
                     </p>
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                       <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] text-[10px] font-bold text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-white/[0.06]">
-                        {member.role || 'Developer'}
+                        {roleLabel(member.role || 'Developer')}
                       </span>
                       {getTierBadge(member.overallScore, member.totalEvaluations)}
                     </div>

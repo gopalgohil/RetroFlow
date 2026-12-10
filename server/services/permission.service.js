@@ -173,6 +173,16 @@ class PermissionService {
     return user.projectRole && user.projectRole !== 'Unassigned' ? user.projectRole : DEFAULT_ROLE;
   }
 
+  /**
+   * Admins may hand out any role. Anyone who can change member roles (a Project Manager) may hand out
+   * "Project Lead", but never "Manager" (that stays with Admins).
+   */
+  async canGrantLeadRole(user, project = null) {
+    if (this.isAdmin(user)) return true;
+    if (await this.hasWorkspacePermission(user, 'members.change_role')) return true;
+    return Boolean(project) && (await this.hasProjectPermission(project, user, 'members.change_role'));
+  }
+
   /** Workspace-level check (actions not tied to one project: create project, analytics...). */
   async hasWorkspacePermission(user, key) {
     if (!user) return false;

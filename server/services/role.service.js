@@ -10,6 +10,7 @@ import {
   isValidPermissionKey,
 } from '../config/permissions.config.js';
 import permissionService from './permission.service.js';
+import auditService from './audit.service.js';
 
 const ROLE_NAME_RX = /^[a-z][a-z0-9_]{1,39}$/;
 
@@ -18,6 +19,13 @@ const exactRx = (v) => new RegExp(`^${escapeRx(v.trim())}$`, 'i');
 
 const cleanPermissions = (permissions) =>
   Array.from(new Set((Array.isArray(permissions) ? permissions : []).filter(isValidPermissionKey)));
+
+// New permissions that existing built-in roles should receive once.
+const PERMISSION_GRANTS = [{ key: 'action_items.export_csv', roles: ['manager'] }];
+
+// Permissions taken away from built-in roles once. An Admin can grant them back afterwards
+// because the marker in migratedKeys stops this from running again.
+const PERMISSION_REVOKES = [{ key: 'projects.update', roles: ['project_lead'] }];
 
 class RoleService {
   constructor() {
@@ -46,6 +54,22 @@ class RoleService {
             { upsert: true }
           );
         }
+        for (const { key, roles } of PERMISSION_GRANTS) {
+          await Role.updateMany(
+            { name: { $in: roles }, migratedKeys: { $ne: key } },
+            { $addToSet: { permissions: key, migratedKeys: key } }
+          );
+        }
+        for (const { key, roles } of PERMISSION_REVOKES) {
+          const marker = `revoke:${key}`;
+          await Role.updateMany(
+            { name: { $in: roles }, migratedKeys: { $ne: marker } },
+            { $pull: { permissions: key }, $addToSet: { migratedKeys: marker } }
+          );
+        }
+        // The old default labels were shortened; rename only if an Admin hasn't changed them.
+        await Role.updateOne({ name: 'qa_engineer', label: 'QA Engineer' }, { $set: { label: 'QA' } });
+        await Role.updateOne({ name: 'devops', label: 'DevOps Engineer' }, { $set: { label: 'DevOps' } });
       })().catch((err) => {
         this.seedPromise = null;
         throw err;
@@ -78,7 +102,7 @@ class RoleService {
     return role;
   }
 
-  async createRole(payload, actorEmail) {
+  async createRole(payload, actorEmail, actor = null) {
     await this.ensureSystemRoles();
     const name = (payload.name || '').toString().toLowerCase().trim();
     const label = (payload.label || '').toString().trim();
@@ -103,10 +127,15 @@ class RoleService {
       updatedBy: actorEmail,
     });
     permissionService.invalidate();
+    await auditService.record({
+      action: 'role.create', actor: actor, targetType: 'role', targetLabel: role.label,
+      summary: `Created role "${role.label}" with ${role.permissions.length} permission(s)`,
+      changes: { permissions: role.permissions },
+    });
     return role.toObject();
   }
 
-  async updateRole(id, payload, actorEmail) {
+  async updateRole(id, payload, actorEmail, actor = null) {
     const role = await Role.findById(mongoose.Types.ObjectId.isValid(id) ? id : null);
     if (!role) throw ApiError.notFound('Role not found');
     if (role.type === 'super_admin') {
@@ -114,6 +143,7 @@ class RoleService {
     }
 
     let renamedFrom = null;
+    const before = { label: role.label, description: role.description, permissions: [...(role.permissions || [])] };
     if (payload.label !== undefined) {
       const label = payload.label.toString().trim();
       if (label.length < 2 || label.length > 50) {
@@ -150,10 +180,25 @@ class RoleService {
       ]);
     }
     permissionService.invalidate();
+
+    const added = role.permissions.filter((k) => !before.permissions.includes(k));
+    const removed = before.permissions.filter((k) => !role.permissions.includes(k));
+    const labelChanged = before.label !== role.label;
+    if (added.length || removed.length || labelChanged || before.description !== role.description) {
+      const parts = [];
+      if (labelChanged) parts.push(`renamed "${before.label}" to "${role.label}"`);
+      if (added.length) parts.push(`granted ${added.length}`);
+      if (removed.length) parts.push(`revoked ${removed.length}`);
+      await auditService.record({
+        action: 'role.update', actor: actor || actorEmail, targetType: 'role', targetLabel: role.label,
+        summary: `Role "${role.label}": ${parts.join(', ') || 'description changed'}`,
+        changes: { added, removed, label: labelChanged ? { from: before.label, to: role.label } : undefined },
+      });
+    }
     return role.toObject();
   }
 
-  async deleteRole(id) {
+  async deleteRole(id, actor = null) {
     const role = await Role.findById(mongoose.Types.ObjectId.isValid(id) ? id : null);
     if (!role) throw ApiError.notFound('Role not found');
     if (role.type !== 'custom') {
@@ -175,6 +220,10 @@ class RoleService {
     }
     await role.deleteOne();
     permissionService.invalidate();
+    await auditService.record({
+      action: 'role.delete', actor, targetType: 'role', targetLabel: role.label,
+      summary: `Deleted role "${role.label}"`, changes: { permissions: role.permissions },
+    });
     return { id, name: role.name };
   }
 }

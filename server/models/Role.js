@@ -31,6 +31,12 @@ const roleSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    // Permission keys already handed to this role by a one-time migration, so an Admin who later
+    // removes one is not overruled on the next start.
+    migratedKeys: {
+      type: [String],
+      default: [],
+    },
     createdBy: {
       type: String,
       default: null,

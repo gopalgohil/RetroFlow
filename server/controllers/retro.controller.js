@@ -3,6 +3,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import retroService from '../services/retro.service.js';
 import mongoose from 'mongoose';
 import Project from '../models/Project.js';
+import RetroBoard from '../models/RetroBoard.js';
 import permissionService from '../services/permission.service.js';
 
 // Dynamic: "retros.create" in the project the retro belongs to.
@@ -99,14 +100,23 @@ class RetroController {
         const retroDoc = await RetroBoard.findOne(
           req.params.id.length === 24 && /^[0-9a-fA-F]{24}$/.test(req.params.id)
             ? { _id: req.params.id }
-            : { shareToken: req.params.id }
+            : { shareToken: req.params.id },
+          'cards shareToken'
         ).lean();
         if (retroDoc?.cards) {
-          io.of('/retro').to(`retro:${req.params.id}`).emit('cards:exported', {
-            cards: retroDoc.cards,
-          });
+          const roomTargets = new Set([`retro:${req.params.id}`]);
+          if (retroDoc.shareToken) {
+            roomTargets.add(`retro:${retroDoc.shareToken}`);
+          }
+          for (const room of roomTargets) {
+            io.of('/retro').to(room).emit('cards:exported', {
+              cards: retroDoc.cards,
+            });
+          }
         }
-      } catch {}
+      } catch (broadcastErr) {
+        console.warn('[updateCard] Socket broadcast error:', broadcastErr.message);
+      }
     }
 
     return ApiResponse.ok(res, updated, 'Card updated successfully');

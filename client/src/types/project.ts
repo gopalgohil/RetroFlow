@@ -44,6 +44,9 @@ export interface BacklogItem {
   managerEmail?: string;
   completedAt?: string | null;
   completedBy?: string | null;
+  /** When the item entered In Progress / In Review (cleared when moved back). */
+  inProgressAt?: string | null;
+  inReviewAt?: string | null;
   createdAt: string;
   assignedAt?: string;
 }
@@ -90,6 +93,8 @@ export interface ProjectRetroLink {
   topicsCount: number;
   cardsCount: number;
   actionItemsCount: number;
+  /** Action cards on the retro board that nobody owns yet (not in any sprint backlog). */
+  unassignedCardsCount?: number;
   actionItemsExported?: boolean;
 }
 

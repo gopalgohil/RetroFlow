@@ -21,6 +21,7 @@ export const ACTION_LABELS = {
   assign: 'Assign',
   mark_done: 'Mark Done',
   export: 'Export to Sprint',
+  export_csv: 'Download CSV',
   change_role: 'Change Role',
 };
 
@@ -30,7 +31,7 @@ export const PERMISSION_MODULES = [
   { key: 'sprints', label: 'Sprints & Cadence', icon: 'sprints', actions: CRUD_ACTIONS, extras: ['start', 'complete'] },
   { key: 'retros', label: 'Retrospective Sessions', icon: 'retros', actions: CRUD_ACTIONS, extras: ['share', 'end_session'] },
   { key: 'cards', label: 'Retro Sticky Cards', icon: 'cards', actions: CRUD_ACTIONS, extras: ['edit_others', 'delete_others', 'move', 'assign'] },
-  { key: 'action_items', label: 'Action Items & Backlog', icon: 'action_items', actions: CRUD_ACTIONS, extras: ['mark_done', 'export'] },
+  { key: 'action_items', label: 'Action Items & Backlog', icon: 'action_items', actions: CRUD_ACTIONS, extras: ['mark_done', 'export', 'export_csv'] },
   { key: 'members', label: 'Team Members & Invites', icon: 'members', actions: CRUD_ACTIONS, extras: ['change_role'] },
   { key: 'analytics', label: 'Retro Analytics & Insights', icon: 'analytics', actions: ['list', 'view'], extras: [] },
 ];
@@ -91,7 +92,7 @@ export const SYSTEM_ROLES = [
     description: 'Runs sprints and retros; can add members but not change roles or remove members.',
     permissions: [
       ...allOf('dashboard'),
-      ...pick('projects', ['list', 'view', 'update']),
+      ...pick('projects', ['list', 'view']),
       ...pick('sprints', ['list', 'view', 'create', 'update', 'start', 'complete']),
       ...allOf('retros'),
       ...allOf('cards'),
@@ -108,14 +109,14 @@ export const SYSTEM_ROLES = [
   },
   {
     name: 'qa_engineer',
-    label: 'QA Engineer',
+    label: 'QA',
     type: 'system',
     description: 'Adds feedback, votes and updates own action items.',
     permissions: MEMBER_BASE,
   },
   {
     name: 'devops',
-    label: 'DevOps Engineer',
+    label: 'DevOps',
     type: 'system',
     description: 'Adds feedback, votes and updates own action items.',
     permissions: MEMBER_BASE,

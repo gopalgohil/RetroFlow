@@ -48,24 +48,16 @@ const baseRetroSchema = z.object({
   isProjectScoped: z.boolean().optional().default(true),
 });
 
+// Past start dates are allowed; the service rejects dates that overlap an existing retro.
 export const createRetroSchema = baseRetroSchema.refine(
   (data) => {
-    if (data.startDate) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const start = new Date(data.startDate);
-      start.setHours(0, 0, 0, 0);
-      if (start < today) {
-        return false;
-      }
-    }
     if (data.startDate && data.endDate) {
       return new Date(data.endDate).getTime() >= new Date(data.startDate).getTime();
     }
     return true;
   },
   {
-    message: 'Starting date cannot be in the past, and ending date cannot be earlier than starting date.',
+    message: 'Ending date cannot be earlier than starting date.',
     path: ['endDate'],
   }
 );

@@ -6,7 +6,24 @@ interface Wrapped<T> {
   message?: string;
 }
 
+export interface AuditLogEntry {
+  _id: string;
+  action: string;
+  actorEmail: string;
+  actorName?: string;
+  summary: string;
+  projectName?: string;
+  createdAt: string;
+}
+
 export class RoleApiService {
+  static async getAuditLog(page = 1): Promise<{ items: AuditLogEntry[]; total: number; pageSize: number }> {
+    const res = await api.get<Wrapped<{ items: AuditLogEntry[]; total: number; pageSize: number }>>(
+      `${ENDPOINTS.ROLES}/audit-log?page=${page}&limit=20`
+    );
+    return res.data;
+  }
+
   static async getCatalog(): Promise<PermissionCatalog> {
     const res = await api.get<Wrapped<PermissionCatalog>>(`${ENDPOINTS.ROLES}/catalog`);
     return res.data;

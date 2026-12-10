@@ -7,6 +7,7 @@ import { ApiError } from '../utils/ApiError.js';
 import emailService from './email.service.js';
 import env from '../config/env.js';
 import { releaseAssignments } from '../utils/releaseAssignments.js';
+import auditService from './audit.service.js';
 
 class MembersService {
   async getWorkspaceMembers(userId, { page = 1, limit = 10, search = '' } = {}) {
@@ -272,6 +273,11 @@ class MembersService {
     ]);
     await releaseAssignments({ email: cleanEmail });
 
+    await auditService.record({
+      action: 'member.remove', actor, targetType: 'member', targetLabel: cleanEmail,
+      summary: `${cleanEmail} removed from the workspace`,
+    });
+
     return {
       email: cleanEmail,
       removed: true,
@@ -310,15 +316,27 @@ class MembersService {
         throw new Error('Approve this member before granting Admin access.');
       }
       if (!targetIsAdmin) {
+        const prev = user.projectRole || 'Member';
         user.role = 'admin';
         await user.save();
+        await auditService.record({
+          action: 'member.role_change', actor, targetType: 'member', targetLabel: user.email,
+          summary: `${user.email}: ${prev} → Admin`, changes: { from: prev, to: 'Admin' },
+        });
       }
       return { email: user.email, projectRole: 'Admin', isAdmin: true };
     }
 
+    const prevRole = targetIsAdmin ? 'Admin' : user.projectRole || 'Unassigned';
     user.projectRole = cleanRole;
     user.role = 'member';
     await user.save();
+    if (prevRole !== cleanRole) {
+      await auditService.record({
+        action: 'member.role_change', actor, targetType: 'member', targetLabel: user.email,
+        summary: `${user.email}: ${prevRole} → ${cleanRole}`, changes: { from: prevRole, to: cleanRole },
+      });
+    }
 
     // Project-wise roles: the workspace role is only the default for actions outside a project.
     // A user's role (and lead assignment) inside each project is managed from that project's

@@ -31,6 +31,7 @@ import { ProjectDataService } from '@/services/mockProjectData';
 import { CreateRetroPayload } from '@/types/retro';
 import { api, ENDPOINTS } from '@/lib/api';
 import { getRetroSocket } from '@/lib/socket';
+import { useRoleLabel } from '@/hooks/useAssignableRoles';
 import {
   FolderKanban,
   Calendar,
@@ -51,6 +52,7 @@ import {
 } from 'lucide-react';
 
 function ProjectDetailContent() {
+  const roleLabel = useRoleLabel();
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -514,10 +516,8 @@ function ProjectDetailContent() {
       }
     } catch (err: any) {
       console.error('Failed to create project retrospective:', err);
-      if (project) {
-        const fallbackToken = `token-${Date.now().toString(36)}`;
-        router.push(`/retro/${fallbackToken}`);
-      }
+      // Let the create modal show the server's message (e.g. dates overlap an existing retro).
+      throw err;
     }
   };
 
@@ -592,7 +592,8 @@ function ProjectDetailContent() {
   );
   const canDeleteSprint = can('sprints.delete', legacyManager);
   const canMarkDone = can('action_items.mark_done', legacyManager);
-  const canEditSettings = can('projects.update', legacyLeadOrManager);
+  const canExportCsv = can('action_items.export_csv', legacyManager);
+  const canEditSettings = can('projects.update', legacyManager);
   const canArchiveProject = can('projects.archive', legacyManager);
   const canDeleteProject = can('projects.delete', legacyManager);
   const canAddMembers = can('members.create', legacyLeadOrManager);
@@ -673,7 +674,7 @@ function ProjectDetailContent() {
                     {activeUser.name || 'User'}
                   </p>
                   <p suppressHydrationWarning className="text-[11px] font-medium text-slate-400 dark:text-slate-500 capitalize leading-tight">
-                    {displayRole}
+                    {roleLabel(displayRole)}
                   </p>
                 </div>
 
@@ -715,7 +716,7 @@ function ProjectDetailContent() {
                                 : 'bg-slate-100 dark:bg-[#141720] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/[0.08]'
                             }`}
                           >
-                            {displayRole}
+                            {roleLabel(displayRole)}
                           </span>
                         </div>
                         <p
@@ -956,6 +957,7 @@ function ProjectDetailContent() {
                       onProjectUpdated={handleProjectUpdated}
                       canManageProject={canManageRetros}
                       canMarkDone={canMarkDone}
+                      canExportCsv={canExportCsv}
                       currentUser={activeUser}
                     />
                   )}
@@ -1022,6 +1024,7 @@ function ProjectDetailContent() {
 }
 
 function ProjectDetailFallback() {
+  const roleLabel = useRoleLabel();
   const { isCollapsed } = useSidebar();
   const [user, setUser] = useState<{
     name: string;
@@ -1098,7 +1101,7 @@ function ProjectDetailFallback() {
                   {activeUser.name || 'User'}
                 </p>
                 <p className="text-[11px] font-medium text-slate-400 dark:text-slate-500 capitalize leading-tight">
-                  {displayRole}
+                  {roleLabel(displayRole)}
                 </p>
               </div>
             </div>

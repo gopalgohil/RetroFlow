@@ -39,16 +39,23 @@ export const OverviewKpiGrid: React.FC<OverviewKpiGridProps> = ({
   }, [project?.sprints]);
 
   const todayMs = new Date().setHours(0, 0, 0, 0);
+  // Action cards on retro boards that nobody owns yet. They are real work, just not committed to a
+  // sprint backlog, so they count towards the totals and the Unassigned card.
+  const boardUnassigned = (project?.retrospectives || []).reduce(
+    (sum, r) => sum + (r.unassignedCardsCount || 0),
+    0
+  );
   const overall = {
-    total: allItems.length,
+    total: allItems.length + boardUnassigned,
     todo: allItems.filter((i) => i.status === 'todo' || !i.status).length,
     inProgress: allItems.filter((i) => i.status === 'in_progress').length,
     inReview: allItems.filter((i) => i.status === 'in_review').length,
     done: allItems.filter((i) => i.status === 'done').length,
   };
   // Unassigned = still open and nobody owns it.
-  const unassignedOpen = allItems.filter((i) => i.status !== 'done' && isUnassigned(i));
-  const unassignedOverdue = unassignedOpen.filter((i) => isOverdueItem(i, todayMs)).length;
+  const unassignedBacklog = allItems.filter((i) => i.status !== 'done' && isUnassigned(i));
+  const unassignedOverdue = unassignedBacklog.filter((i) => isOverdueItem(i, todayMs)).length;
+  const unassignedCount = unassignedBacklog.length + boardUnassigned;
 
   // Dynamically link with the active or matching retrospective to ensure timeline dates and remaining days are 100% synchronized
   const linkedRetro = project?.retrospectives?.find((r) => {
@@ -138,25 +145,25 @@ export const OverviewKpiGrid: React.FC<OverviewKpiGridProps> = ({
         subtitle={
           overall.total === 0
             ? 'No action items in this project yet.'
-            : `${overall.todo} To Do · ${overall.inProgress} In Progress · ${overall.inReview} In Review · ${overall.done} Done`
+            : `${overall.todo} To Do · ${overall.inProgress} In Progress · ${overall.inReview} In Review · ${overall.done} Done${boardUnassigned > 0 ? ` · ${boardUnassigned} on board, not yet assigned` : ''}`
         }
       />
 
       <MetricCard
         title="Unassigned Action Items"
         value={
-          unassignedOpen.length > 0 ? (
-            <span className="text-amber-600 dark:text-amber-400">{unassignedOpen.length}</span>
+          unassignedCount > 0 ? (
+            <span className="text-amber-600 dark:text-amber-400">{unassignedCount}</span>
           ) : (
             0
           )
         }
-        unit={unassignedOpen.length === 1 ? 'item' : 'items'}
+        unit={unassignedCount === 1 ? 'item' : 'items'}
         icon={<UserX className="w-4 h-4" />}
-        variant={unassignedOpen.length > 0 ? 'warning' : 'success'}
-        onClick={unassignedOpen.length > 0 ? onViewUnassigned : undefined}
+        variant={unassignedCount > 0 ? 'warning' : 'success'}
+        onClick={unassignedCount > 0 ? onViewUnassigned : undefined}
         subtitle={
-          unassignedOpen.length === 0 ? undefined : (
+          unassignedCount === 0 ? undefined : (
             <>
               Need an owner
               {unassignedOverdue > 0 && (

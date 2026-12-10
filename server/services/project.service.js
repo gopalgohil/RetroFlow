@@ -15,6 +15,7 @@ import { releaseAssignments } from '../utils/releaseAssignments.js';
 import { boardQuery, purgeRetroActionItems, releaseSprintCards } from '../utils/purgeActionItems.js';
 import { isAllowedCompanyEmail } from '../validations/auth.js';
 import { getRetroNamespace } from '../sockets/retro.socket.js';
+import auditService from './audit.service.js';
 
 function matchesAssignee(assigneeEmail, assigneeName, targetEmail, targetName, contextText = '') {
   const tEmail = (targetEmail || '').toLowerCase().trim();
@@ -87,6 +88,24 @@ function getNextMonthlySprintDates(refDate = new Date()) {
     endDate: nextEnd.toISOString().split('T')[0],
     daysLeft,
   };
+}
+
+/**
+ * Records when an action item entered "In Progress" / "In Review" so reports can show the dates.
+ * Moving back to an earlier status clears the later dates (Done date is handled by completedAt).
+ */
+function stampStatusDates(item, prevStatus, newStatus) {
+  const now = new Date();
+  const changed = prevStatus !== newStatus;
+  if (newStatus === 'todo') {
+    item.inProgressAt = null;
+    item.inReviewAt = null;
+  } else if (newStatus === 'in_progress') {
+    if (changed || !item.inProgressAt) item.inProgressAt = now;
+    item.inReviewAt = null;
+  } else if (newStatus === 'in_review') {
+    if (changed || !item.inReviewAt) item.inReviewAt = now;
+  }
 }
 
 class ProjectService {
@@ -334,6 +353,16 @@ class ProjectService {
             ? liveBoard.cards.filter((c) => actionTopicIds.has(c.topicId) && !c.isSprintRemoved)
             : [];
           const actionItemsCount = actionCards.length;
+          const unassignedCardsCount = actionCards.filter((c) => {
+            const hasOwner = Boolean(
+              c.assignedTo &&
+              typeof c.assignedTo === 'object' &&
+              c.assignedTo.name &&
+              c.assignedTo.name.trim() !== '' &&
+              c.assignedTo.name.trim().toLowerCase() !== 'unassigned'
+            );
+            return !(hasOwner || c.isExportedToActionItems || c.assignedSprintName);
+          }).length;
 
           const topicsCount = (liveBoard.topics || []).length;
 
@@ -365,10 +394,12 @@ class ProjectService {
           if (
             retroItem.cardsCount !== totalCards ||
             retroItem.actionItemsCount !== actionItemsCount ||
+            retroItem.unassignedCardsCount !== unassignedCardsCount ||
             retroItem.topicsCount !== topicsCount
           ) {
             retroItem.cardsCount = totalCards;
             retroItem.actionItemsCount = actionItemsCount;
+            retroItem.unassignedCardsCount = unassignedCardsCount;
             retroItem.topicsCount = topicsCount;
             hasChanges = true;
           }
@@ -1065,6 +1096,8 @@ class ProjectService {
       isSuperAdmin(creatorUser.email?.toLowerCase())
     );
 
+    const canGrantLead = await permissionService.canGrantLeadRole(creatorUser);
+
     const members = [
       {
         id: `m-lead-${Date.now()}`,
@@ -1076,7 +1109,7 @@ class ProjectService {
       },
       ...otherMembers.map((m, idx) => {
         let assignedRole = m.role || 'Developer';
-        if (!isCreatorAdmin && (assignedRole === 'Manager' || assignedRole === 'Project Lead')) {
+        if (!isCreatorAdmin && (assignedRole === 'Manager' || (assignedRole === 'Project Lead' && !canGrantLead))) {
           assignedRole = 'Developer';
         }
         return {
@@ -1381,6 +1414,16 @@ class ProjectService {
     const status = typeof payload === 'string' ? payload : payload?.status;
     const dueDate = typeof payload === 'object' ? payload?.dueDate : undefined;
 
+    const assigneeChange = typeof payload === 'object' ? payload?.assignee : undefined;
+    if (currentUser && assigneeChange !== undefined) {
+      const canAssign = await permissionService.hasProjectPermission(project, currentUser, 'sprints.update');
+      if (!canAssign) {
+        const error = new Error('Access Denied: Your role cannot assign tasks in this project.');
+        error.statusCode = 403;
+        throw error;
+      }
+    }
+
     if (currentUser && (status || dueDate !== undefined)) {
       // Others' items need "sprints.update" (backlog management); your own need "action_items.update".
       const canManageBacklog = await permissionService.hasProjectPermission(project, currentUser, 'sprints.update');
@@ -1413,7 +1456,9 @@ class ProjectService {
     }
 
     if (status) {
+      const prevStatus = item.status;
       item.status = status;
+      stampStatusDates(item, prevStatus, status);
       if (status === 'done') {
         if (!item.completedAt) {
           item.completedAt = new Date();
@@ -1935,7 +1980,8 @@ class ProjectService {
 
     const requestedRole = memberData.role || 'Developer';
     await permissionService.assertAssignableRole(requestedRole);
-    if (!isAdmin && (requestedRole === 'Manager' || requestedRole === 'Project Lead')) {
+    const canGrantLeadHere = requestedRole === 'Project Lead' && (await permissionService.canGrantLeadRole(currentUser, project));
+    if (!isAdmin && (requestedRole === 'Manager' || (requestedRole === 'Project Lead' && !canGrantLeadHere))) {
       const error = new Error('Access Denied: Only workspace administrators can assign Manager or Project Lead roles.');
       error.statusCode = 403;
       throw error;
@@ -1964,6 +2010,13 @@ class ProjectService {
     });
 
     await project.save();
+
+    await auditService.record({
+      action: 'project_member.add', actor: currentUser, targetType: 'project_member',
+      targetLabel: email, projectName: project.name,
+      summary: `${email} added to "${project.name}" as ${requestedRole}`,
+      changes: { role: requestedRole },
+    });
 
     try {
       await RetroBoard.updateMany(
@@ -2041,6 +2094,13 @@ class ProjectService {
 
     await releaseAssignments(memberToRemove, project);
 
+    await auditService.record({
+      action: 'project_member.remove', actor: currentUser, targetType: 'project_member',
+      targetLabel: memberToRemove.email, projectName: project.name,
+      summary: `${memberToRemove.email} removed from "${project.name}" (was ${memberToRemove.role})`,
+      changes: { role: memberToRemove.role },
+    });
+
     // Re-read so the response shows the released tasks.
     return (await Project.findById(project._id)) || project;
   }
@@ -2102,8 +2162,17 @@ class ProjectService {
       }
     }
 
+    const prevMemberRole = member.role;
     member.role = newRole;
     await project.save();
+    if (prevMemberRole !== newRole) {
+      await auditService.record({
+        action: 'project_member.role_change', actor: currentUser, targetType: 'project_member',
+        targetLabel: member.email, projectName: project.name,
+        summary: `${member.email} in "${project.name}": ${prevMemberRole} → ${newRole}`,
+        changes: { from: prevMemberRole, to: newRole },
+      });
+    }
     // Per-project role only; User.projectRole (workspace role set by Admin) is intentionally left unchanged.
 
     return project;
@@ -2290,6 +2359,8 @@ class ProjectService {
         type: 'action_item',
         priority: item.priority || 'high',
         status: itemStatus,
+        inProgressAt: itemStatus === 'in_progress' ? new Date() : null,
+        inReviewAt: itemStatus === 'in_review' ? new Date() : null,
         completedAt: itemStatus === 'done' ? new Date() : null,
         dueDate: item.dueDate || sprint.endDate || null,
         storyPoints: storyPointsNum,
@@ -2997,7 +3068,9 @@ class ProjectService {
       for (const sprint of project.sprints) {
         const item = sprint.items.find((i) => i.id === itemId);
         if (item) {
+          const prevStatus = item.status;
           item.status = normStatus;
+          stampStatusDates(item, prevStatus, normStatus);
           item.completedAt = normStatus === 'done' ? new Date() : null;
 
           sprint.completedStoryPoints = sprint.items
@@ -3072,7 +3145,9 @@ class ProjectService {
                   (it.title && it.title.toLowerCase().trim() === normText)
               );
               if (spItem) {
+                const prevSpStatus = spItem.status;
                 spItem.status = normStatus;
+                stampStatusDates(spItem, prevSpStatus, normStatus);
                 spItem.completedAt = normStatus === 'done' ? new Date() : null;
                 sp.completedStoryPoints = sp.items
                   .filter((i) => i.status === 'done')
@@ -3343,6 +3418,13 @@ class ProjectService {
 
       results.push({ email: normalizedEmail, status: 'sent', role, magicToken, inviteUrl: memberInviteUrl });
     }
+
+    await auditService.record({
+      action: 'project_member.invite', actor: currentUser, targetType: 'project_member',
+      targetLabel: results.map((r) => r.email).join(', '), projectName: project.name,
+      summary: `Invited ${results.map((r) => r.email).join(', ')} to "${project.name}"`,
+      changes: { emails: results.map((r) => r.email) },
+    });
 
     return {
       success: true,

@@ -532,6 +532,26 @@ export class ProjectApiService {
     );
     return res.data;
   }
+
+  /** Downloads action items as a CSV file: one project when projectId is given, otherwise all projects (Admin). */
+  static async downloadActionItemsCsv(projectId?: string, fileName?: string): Promise<void> {
+    const path = projectId
+      ? `${ENDPOINTS.PROJECTS}/${encodeURIComponent(projectId)}/action-items/export.csv`
+      : `${ENDPOINTS.PROJECTS}/action-items/export.csv`;
+    const csv = await api.get<string>(path);
+    if (typeof csv !== 'string') {
+      throw new Error('Could not download the CSV: the server sent an unexpected response.');
+    }
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName || (projectId ? 'action-items.csv' : 'all-projects-action-items.csv');
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 }
 
 export default ProjectApiService;

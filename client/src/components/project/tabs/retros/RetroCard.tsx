@@ -297,6 +297,7 @@ export const RetroCard: React.FC<RetroCardProps> = ({
 
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black bg-[#88c958]/15 dark:bg-[#88c958]/20 text-[#3d8318] dark:text-[#88c958] border border-[#88c958]/30 shadow-2xs shrink-0">
               {Math.max(retro.actionItemsCount || 0, committedItems.length)} Action Items
+              {(retro.unassignedCardsCount || 0) > 0 && ` · ${retro.unassignedCardsCount} not assigned`}
             </span>
           </div>
 
@@ -466,6 +467,16 @@ export const RetroCard: React.FC<RetroCardProps> = ({
                         ) : (
                           <span className="px-2.5 py-0.5 rounded-md bg-slate-200 dark:bg-white/[0.08] text-slate-600 dark:text-slate-400 font-medium text-xs">
                             Unassigned
+                          </span>
+                        )}
+
+                        {item.status === 'in_review' && item.inReviewAt && (
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
+                            title={`Moved to In Review on ${formatDisplayDate(item.inReviewAt)}`}
+                          >
+                            <Calendar className="w-3.5 h-3.5 shrink-0" />
+                            <span>In Review: {formatDisplayDate(item.inReviewAt)}</span>
                           </span>
                         )}
 

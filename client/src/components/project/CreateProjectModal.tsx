@@ -51,7 +51,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   isAdmin,
 }) => {
   const [isAdminUser, setIsAdminUser] = useState(isAdmin ?? false);
-  const { options: roleOptions } = useAssignableRoles(isAdminUser);
+  const [isManagerUser, setIsManagerUser] = useState(false);
+  const { options: roleOptions } = useAssignableRoles(isAdminUser, isManagerUser);
   const roleLabel = useRoleLabel();
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
@@ -133,7 +134,8 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
           setIsAdminUser(isAdmin);
         } else if (currentUser?.role) {
           setIsAdminUser(currentUser.role.toLowerCase() === 'admin');
-        }
+        }        const workspaceRole = String(currentUser?.projectRole || '').toLowerCase();
+        setIsManagerUser(workspaceRole.includes('manager'));
       }
     } catch {}
 

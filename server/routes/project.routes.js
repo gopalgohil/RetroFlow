@@ -19,6 +19,10 @@ router.get('/', optionalAuth, projectController.getAllProjects);
 
 router.get('/my/action-items', protect, projectController.getMyActionItems);
 
+router.get('/action-items/export.csv', protect, projectController.exportAllActionItemsCsv);
+
+router.get('/:id/action-items/export.csv', protect, projectController.exportProjectActionItemsCsv);
+
 router.patch('/my/action-items/:itemId/status', protect, projectController.updateActionItemStatus);
 
 router.get('/:id', optionalAuth, projectController.getProject);

@@ -443,14 +443,6 @@ export const CustomizeRetroModal: React.FC<CustomizeRetroModalProps> = ({
       };
     }
 
-    if (!initialData && startDate < todayStr) {
-      return {
-        isValid: false,
-        error: 'Starting date cannot be in the past. Please select today or a future date.',
-        field: 'startDate' as const,
-      };
-    }
-
     if (endDate < startDate) {
       return {
         isValid: false,
@@ -459,12 +451,21 @@ export const CustomizeRetroModal: React.FC<CustomizeRetroModalProps> = ({
       };
     }
 
-    if (!initialData && latestCompletedSprintEndDate && startDate <= latestCompletedSprintEndDate) {
-      return {
-        isValid: false,
-        error: `Starting date (${startDate}) overlaps with previous sprint (ends on ${latestCompletedSprintEndDate}). Sprints must start after previous sprint ends.`,
-        field: 'startDate' as const,
-      };
+    if (!initialData) {
+      // Past dates are allowed, as long as no existing retro already covers any of those days.
+      const clash = (projectContext?.retrospectives || []).find((r) => {
+        if (!r.startDate || !r.endDate) return false;
+        const rStart = String(r.startDate).slice(0, 10);
+        const rEnd = String(r.endDate).slice(0, 10);
+        return startDate <= rEnd && endDate >= rStart;
+      });
+      if (clash) {
+        return {
+          isValid: false,
+          error: `A retro already exists in this period ("${clash.title}", ${String(clash.startDate).slice(0, 10)} to ${String(clash.endDate).slice(0, 10)}). Please pick dates that don't overlap.`,
+          field: 'startDate' as const,
+        };
+      }
     }
 
     return {
@@ -472,7 +473,7 @@ export const CustomizeRetroModal: React.FC<CustomizeRetroModalProps> = ({
       error: null,
       field: null,
     };
-  }, [startDate, endDate, initialData, todayStr, latestCompletedSprintEndDate]);
+  }, [startDate, endDate, initialData, projectContext?.retrospectives]);
 
   const handleStartDateChange = (newStart: string) => {
     setStartDate(newStart);
@@ -735,7 +736,6 @@ export const CustomizeRetroModal: React.FC<CustomizeRetroModalProps> = ({
                     <input
                       type="date"
                       value={startDate}
-                      min={!initialData ? todayStr : undefined}
                       onChange={(e) => handleStartDateChange(e.target.value)}
                       className={`w-full pl-10 pr-4 py-2.5 bg-white dark:bg-[#12151c] border rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 shadow-xs cursor-pointer transition-colors ${
                         dateValidation.field === 'startDate' || dateValidation.field === 'both'

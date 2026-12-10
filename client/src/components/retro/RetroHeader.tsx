@@ -1,6 +1,7 @@
 'use client';
 
 import React, { memo } from 'react';
+import { useRoleLabel } from '@/hooks/useAssignableRoles';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -51,6 +52,7 @@ export const RetroHeader: React.FC<RetroHeaderProps> = memo(function RetroHeader
   onReopenSession,
 }) {
   const router = useRouter();
+  const roleLabel = useRoleLabel();
 
   const handleGoBack = () => {
     if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -169,7 +171,7 @@ export const RetroHeader: React.FC<RetroHeaderProps> = memo(function RetroHeader
                 : 'bg-slate-100 dark:bg-[#141720] text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/[0.08]'
             }`}
           >
-            {isGuest ? 'Guest Participant' : userRole || 'Developer'}
+            {isGuest ? 'Guest Participant' : roleLabel(userRole || 'Developer')}
           </span>
         </div>
 

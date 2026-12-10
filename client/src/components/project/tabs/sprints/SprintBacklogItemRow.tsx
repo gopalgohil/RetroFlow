@@ -227,6 +227,16 @@ export const SprintBacklogItemRow: React.FC<SprintBacklogItemRowProps> = React.m
                   From Retro: {item.sourceRetroTitle}
                 </span>
               )}
+              {item.status === 'in_review' && item.inReviewAt && (
+                <span
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
+                  title={`Moved to In Review on ${formatDueDate(item.inReviewAt)}`}
+                >
+                  <Calendar className="w-3.5 h-3.5 shrink-0" />
+                  <span>In Review: {formatDueDate(item.inReviewAt)}</span>
+                </span>
+              )}
+
               {isDone ? (
                 <>
                   <span
