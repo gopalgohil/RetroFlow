@@ -343,20 +343,23 @@ export const ActionItemCard: React.FC<ActionItemCardProps> = React.memo(({
               onClick={openAssign}
               aria-haspopup="menu"
               aria-expanded={isAssignOpen}
-              title={item.assignee?.name ? `Assigned to ${assigneeName} (click to change)` : 'Assign this action item'}
-              className="max-w-full inline-flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12151c] text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#181b24] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              title={item.assignee?.name ? `Assigned to ${assigneeName} (click to change)` : 'Click to assign a member'}
+              className={
+                item.assignee?.name
+                  ? 'group/assign max-w-full inline-flex items-center gap-2 rounded-full p-0.5 pr-2 hover:bg-slate-100/80 dark:hover:bg-white/[0.05] text-sm font-medium text-slate-800 dark:text-slate-200 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed'
+                  : 'w-8 h-8 rounded-full border-2 border-dashed border-slate-300 dark:border-white/20 text-slate-400 dark:text-slate-500 hover:border-[#88c958] hover:text-[#88c958] flex items-center justify-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed'
+              }
             >
               {item.assignee?.name ? (
-                <span className="w-6 h-6 rounded-full bg-[#5cb028] text-white dark:bg-[#88c958] dark:text-[#08090a] text-[10px] font-bold flex items-center justify-center shrink-0">
-                  {getAssigneeInitials(item.assignee.name, item.assignee.avatar)}
-                </span>
+                <>
+                  <span className="w-7 h-7 rounded-full bg-[#5cb028] text-white dark:bg-[#88c958] dark:text-[#08090a] text-[11px] font-bold flex items-center justify-center shrink-0 group-hover/assign:ring-2 group-hover/assign:ring-[#88c958]/70 transition-all">
+                    {getAssigneeInitials(item.assignee.name, item.assignee.avatar)}
+                  </span>
+                  <span className="truncate">{item.assignee.name}</span>
+                </>
               ) : (
-                <span className="w-6 h-6 rounded-full border border-dashed border-slate-300 dark:border-white/20 text-slate-400 flex items-center justify-center shrink-0">
-                  <UserPlus className="w-3.5 h-3.5" />
-                </span>
+                <UserPlus className="w-3.5 h-3.5" />
               )}
-              <span className="truncate">{item.assignee?.name || 'Assign'}</span>
-              <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform ${isAssignOpen ? 'rotate-180' : ''}`} />
             </button>
             {isAssignOpen && (
               <div
