@@ -86,7 +86,6 @@ function ProjectDetailContent() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
     try {
       const cached = sessionStorage.getItem('retroflow_active_sessions_count');
       if (cached !== null) {
@@ -94,22 +93,6 @@ function ProjectDetailContent() {
         if (!isNaN(parsed) && parsed > 0) setActiveSessionsCount(parsed);
       }
     } catch {}
-    api
-      .get(ENDPOINTS.RETROS)
-      .then((res) => {
-        if (!isMounted) return;
-        const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-        const count = list.filter((s: any) => s.status === 'active').length;
-        setActiveSessionsCount(count);
-        try {
-          sessionStorage.setItem('retroflow_active_sessions_count', String(count));
-        } catch {}
-      })
-      .catch(() => {});
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
 
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
@@ -137,22 +120,26 @@ function ProjectDetailContent() {
   }, []);
 
   useEffect(() => {
-    const syncProfile = () => {
-      api
-        .get(ENDPOINTS.AUTH.ME)
-        .then((res) => {
-          if (res?.data && res.data.email) {
-            setCurrentUser(res.data);
-            try {
-              localStorage.setItem('retroflow_user', JSON.stringify(res.data));
-            } catch {}
-          }
-        })
-        .catch(() => {});
-    };
+    if (typeof window === 'undefined') return;
+    const token = localStorage.getItem('retroflow_token');
+    const savedUser = localStorage.getItem('retroflow_user');
+    const inviteParam = searchParams.get('invite');
 
-    syncProfile();
-  }, []);
+    // Only hit /auth/me when user profile is not already cached locally.
+    if (!token || savedUser || inviteParam) return;
+
+    api
+      .get(ENDPOINTS.AUTH.ME)
+      .then((res) => {
+        if (res?.data && res.data.email) {
+          setCurrentUser(res.data);
+          try {
+            localStorage.setItem('retroflow_user', JSON.stringify(res.data));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+  }, [searchParams]);
 
   useEffect(() => {
     if (
