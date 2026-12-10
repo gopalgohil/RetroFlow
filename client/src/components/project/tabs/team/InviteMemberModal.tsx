@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { UserPlus } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { UserPlus, ChevronDown, Check } from 'lucide-react';
 import { Project, ProjectMemberRole } from '@/types/project';
 import { ProjectApiService, MembersApiService } from '@/services/projectApi';
 import { Modal } from '@/components/ui';
@@ -60,6 +61,55 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
   const [workspaceMembers, setWorkspaceMembers] = useState(DEFAULT_WORKSPACE_MEMBERS);
   const [selectedWorkspaceMemberEmail, setSelectedWorkspaceMemberEmail] = useState('');
   const [isManualInvite, setIsManualInvite] = useState(false);
+  const [isMemberDropdownOpen, setIsMemberDropdownOpen] = useState(false);
+  const [dropdownRect, setDropdownRect] = useState<{ top: number; left: number; width: number } | null>(null);
+  const memberTriggerRef = useRef<HTMLButtonElement>(null);
+  const memberMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsMemberDropdownOpen(false);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isMemberDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        memberTriggerRef.current?.contains(target) ||
+        memberMenuRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setIsMemberDropdownOpen(false);
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMemberDropdownOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isMemberDropdownOpen]);
+
+  const toggleMemberDropdown = () => {
+    if (isMemberDropdownOpen) {
+      setIsMemberDropdownOpen(false);
+      return;
+    }
+    if (memberTriggerRef.current) {
+      const rect = memberTriggerRef.current.getBoundingClientRect();
+      setDropdownRect({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+    }
+    setIsMemberDropdownOpen(true);
+  };
+
+  const selectedMemberObj = workspaceMembers.find(
+    (m) => m.email.toLowerCase() === selectedWorkspaceMemberEmail.toLowerCase()
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -166,32 +216,80 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
               Select Workspace Member
             </label>
-            <select
-              value={selectedWorkspaceMemberEmail}
-              onChange={(e) => {
-                const val = e.target.value;
-                setSelectedWorkspaceMemberEmail(val);
-                const found = workspaceMembers.find(
-                  (m) => m.email.toLowerCase() === val.toLowerCase()
-                );
-                if (found) {
-                  setInviteName(found.name);
-                  setInviteEmail(found.email);
-                }
-              }}
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.08] rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#88c958] cursor-pointer"
+            <button
+              ref={memberTriggerRef}
+              type="button"
+              onClick={toggleMemberDropdown}
+              aria-haspopup="listbox"
+              aria-expanded={isMemberDropdownOpen}
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.08] rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#88c958] flex items-center justify-between gap-2 cursor-pointer text-left"
             >
-              {workspaceMembers.map((m) => {
-                const isAlreadyMember = project.members?.some(
-                  (p) => p.email.toLowerCase() === m.email.toLowerCase()
-                );
-                return (
-                  <option key={m.email} value={m.email} disabled={isAlreadyMember} className="dark:bg-[#12151c]">
-                    {m.name} ({m.email}) {isAlreadyMember ? '— Already Added' : ''}
-                  </option>
-                );
-              })}
-            </select>
+              <span className="truncate">
+                {selectedMemberObj
+                  ? `${selectedMemberObj.name} (${selectedMemberObj.email})`
+                  : workspaceMembers.length === 0
+                  ? 'Loading members...'
+                  : 'Select a workspace member'}
+              </span>
+              <ChevronDown
+                className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${
+                  isMemberDropdownOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {isMemberDropdownOpen &&
+              dropdownRect &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <div
+                  ref={memberMenuRef}
+                  role="listbox"
+                  style={{
+                    position: 'fixed',
+                    top: dropdownRect.top,
+                    left: dropdownRect.left,
+                    width: dropdownRect.width,
+                  }}
+                  className="z-[9999] max-h-[256px] overflow-y-auto rounded-xl bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.12] shadow-xl dark:shadow-[0_10px_30px_rgba(0,0,0,0.65)] py-1"
+                >
+                  {workspaceMembers.map((m) => {
+                    const isAlreadyMember = project.members?.some(
+                      (p) => p.email.toLowerCase() === m.email.toLowerCase()
+                    );
+                    const isSelected =
+                      m.email.toLowerCase() === selectedWorkspaceMemberEmail.toLowerCase();
+                    return (
+                      <button
+                        key={m.email}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        disabled={isAlreadyMember}
+                        onClick={() => {
+                          setSelectedWorkspaceMemberEmail(m.email);
+                          setInviteName(m.name);
+                          setInviteEmail(m.email);
+                          setIsMemberDropdownOpen(false);
+                        }}
+                        className={`w-full h-8 px-3 text-xs text-left flex items-center justify-between gap-2 transition-colors ${
+                          isAlreadyMember
+                            ? 'text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                            : isSelected
+                            ? 'bg-sky-600 text-white font-semibold cursor-pointer'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer'
+                        }`}
+                      >
+                        <span className="truncate">
+                          {m.name} ({m.email}) {isAlreadyMember ? '— Already Added' : ''}
+                        </span>
+                        {isSelected && !isAlreadyMember && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>,
+                document.body
+              )}
             <div className="pt-0.5">
               <button
                 type="button"

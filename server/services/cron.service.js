@@ -248,10 +248,11 @@ class CronService {
     console.log(`======================================================\n`);
 
     try {
-      const closed = await this.closeExpiredMonthlyRetros(targetDate);
+      // Auto-closing expired monthly retros is disabled; sessions stay active until ended manually.
+      const closed = { count: 0 };
       const created = await this.createMonthlyRetrosForEligibleProjects(targetDate, io);
 
-      console.log(`[MonthlyRetroCron] Cycle complete. Closed: ${closed.count}, Created: ${created.createdCount || 0}.\n`);
+      console.log(`[MonthlyRetroCron] Cycle complete. Created: ${created.createdCount || 0}.\n`);
       return { closed, created };
     } finally {
       this.isRunning = false;
@@ -259,10 +260,6 @@ class CronService {
   }
 
   initMonthlyRetroCron(io = null) {
-    this.closeExpiredMonthlyRetros().catch((e) =>
-      console.warn('[MonthlyRetroCron] Boot-time sweep warning:', e.message)
-    );
-
     const cronSchedule = '1 0 1 * *';
 
     this.cronTask = cron.schedule(
