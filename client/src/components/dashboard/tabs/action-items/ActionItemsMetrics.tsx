@@ -19,13 +19,12 @@ interface ActionItemsMetricsProps {
     dueSoon: number;
     unassigned: number;
   };
-  activeQuickFilter: ActionItemsQuickFilter;
-  onQuickFilterChange: (filter: ActionItemsQuickFilter) => void;
+  activeQuickFilter?: ActionItemsQuickFilter;
+  onQuickFilterChange?: (filter: ActionItemsQuickFilter) => void;
 }
 
 export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
-  ({ metrics, attention, activeQuickFilter, onQuickFilterChange }) => {
-    // Cards that need action double as one-click filters.
+  ({ metrics, attention }) => {
     const actionCards = [
       {
         id: 'overdue' as const,
@@ -35,7 +34,6 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
         icon: AlertTriangle,
         tone: attention.overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white',
         iconTone: 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400',
-        activeRing: 'ring-2 ring-rose-400/60 border-rose-300 dark:border-rose-500/40',
       },
       {
         id: 'dueSoon' as const,
@@ -45,7 +43,6 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
         icon: CalendarClock,
         tone: attention.dueSoon > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white',
         iconTone: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
-        activeRing: 'ring-2 ring-amber-400/60 border-amber-300 dark:border-amber-500/40',
       },
       {
         id: 'unassigned' as const,
@@ -55,7 +52,6 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
         icon: UserX,
         tone: 'text-slate-900 dark:text-white',
         iconTone: 'bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-slate-300',
-        activeRing: 'ring-2 ring-slate-400/50 border-slate-300 dark:border-white/20',
       },
     ];
 
@@ -63,17 +59,10 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {actionCards.map((card) => {
           const Icon = card.icon;
-          const isActive = activeQuickFilter === card.id;
           return (
-            <button
+            <div
               key={card.id}
-              type="button"
-              onClick={() => onQuickFilterChange(isActive ? null : card.id)}
-              aria-pressed={isActive}
-              title={isActive ? 'Clear this filter' : `Show only: ${card.label.toLowerCase()}`}
-              className={`text-left p-4 rounded-xl bg-white dark:bg-[#0e1015] border transition-all cursor-pointer hover:shadow-md ${
-                isActive ? card.activeRing : 'border-slate-200/90 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.16]'
-              }`}
+              className="p-4 rounded-xl bg-white dark:bg-[#0e1015] border border-slate-200/90 dark:border-white/[0.08]"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-slate-600 dark:text-slate-400">{card.label}</span>
@@ -82,8 +71,8 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
                 </span>
               </div>
               <p className={`mt-1 text-2xl font-bold tabular-nums ${card.tone}`}>{card.value}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{isActive ? 'Filter on · click to clear' : card.hint}</p>
-            </button>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{card.hint}</p>
+            </div>
           );
         })}
 

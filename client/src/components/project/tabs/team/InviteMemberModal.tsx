@@ -251,7 +251,7 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
                     left: dropdownRect.left,
                     width: dropdownRect.width,
                   }}
-                  className="z-[9999] max-h-[256px] overflow-y-auto rounded-xl bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.12] shadow-xl dark:shadow-[0_10px_30px_rgba(0,0,0,0.65)] py-1"
+                  className="z-[9999] max-h-[200px] overflow-y-auto rounded-xl bg-white dark:bg-[#12151c] border border-slate-200 dark:border-white/[0.12] shadow-xl dark:shadow-[0_10px_30px_rgba(0,0,0,0.65)] py-1"
                 >
                   {workspaceMembers.map((m) => {
                     const isAlreadyMember = project.members?.some(
