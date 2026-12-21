@@ -73,7 +73,7 @@ export function RejectedView({ user, onLogout, onRegisterAgain }: RejectedViewPr
             />
           </Link>
           <span className="text-[10px] uppercase font-bold text-rose-700 tracking-wider px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200">
-            Request Rejected
+            Access Unavailable
           </span>
         </div>
 
@@ -97,13 +97,13 @@ export function RejectedView({ user, onLogout, onRegisterAgain }: RejectedViewPr
 
           <div className="space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 tracking-wide uppercase">
-              Access Request Rejected
+              Workspace Access Unavailable
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-              Request Not Approved
+              Unable to Verify Workspace Access
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
-              Your workspace access request was not approved by the administrator. Your registration record has been removed from the system.
+              Your account does not currently have active access to this workspace. Please reach out to your administrator to enable or restore your access.
             </p>
           </div>
 
@@ -113,7 +113,7 @@ export function RejectedView({ user, onLogout, onRegisterAgain }: RejectedViewPr
               <span>What should you do?</span>
             </div>
             <p className="text-[11px] text-rose-800 leading-relaxed">
-              If you believe this was an error, please contact your workspace administrator at <strong className="font-semibold text-rose-950">{WORKSPACE_SUPPORT_EMAIL}</strong>, or you can submit a new registration.
+              If you need access to this workspace, please contact your workspace administrator at <strong className="font-semibold text-rose-950">{WORKSPACE_SUPPORT_EMAIL}</strong>, or you can submit a new registration request.
             </p>
           </div>
 
