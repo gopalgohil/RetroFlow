@@ -20,8 +20,8 @@ const DonutCard: React.FC<{
   total: number;
   slices: DonutSlice[];
 }> = ({ title, total, slices }) => {
-  const radius = 44;
-  const strokeWidth = 18;
+  const radius = 66;
+  const strokeWidth = 26;
   const circumference = 2 * Math.PI * radius;
 
   const segments = useMemo(() => {
@@ -43,17 +43,17 @@ const DonutCard: React.FC<{
   }, [slices, total, circumference]);
 
   return (
-    <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#0e1015] border border-slate-200/80 dark:border-white/[0.08] shadow-xs">
-      <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
+    <div className="p-6 sm:p-7 rounded-2xl bg-white dark:bg-[#0e1015] border border-slate-200/80 dark:border-white/[0.08] shadow-xs">
+      <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
         {title}
       </h3>
 
-      <div className="mt-5 flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
-        <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
-          <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
+      <div className="mt-6 flex flex-col sm:flex-row items-center gap-7 sm:gap-10">
+        <div className="relative w-44 h-44 sm:w-52 sm:h-52 shrink-0 flex items-center justify-center">
+          <svg className="w-full h-full -rotate-90" viewBox="0 0 180 180">
             <circle
-              cx="60"
-              cy="60"
+              cx="90"
+              cy="90"
               r={radius}
               fill="none"
               stroke="currentColor"
@@ -63,8 +63,8 @@ const DonutCard: React.FC<{
             {segments.map((seg) => (
               <circle
                 key={seg.label}
-                cx="60"
-                cy="60"
+                cx="90"
+                cy="90"
                 r={radius}
                 fill="none"
                 stroke={seg.color}
@@ -76,20 +76,20 @@ const DonutCard: React.FC<{
             ))}
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">
+            <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tabular-nums leading-none">
               {total}
             </span>
-            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-1">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1.5">
               action items
             </span>
           </div>
         </div>
 
-        <div className="flex-1 w-full space-y-2.5">
+        <div className="flex-1 w-full space-y-3">
           {slices.map((slice) => (
-            <div key={slice.label} className="flex items-center gap-2.5 text-xs sm:text-sm">
+            <div key={slice.label} className="flex items-center gap-3 text-sm">
               <span
-                className="w-2.5 h-2.5 rounded-sm shrink-0"
+                className="w-3 h-3 rounded-sm shrink-0"
                 style={{ backgroundColor: slice.color }}
               />
               <span className="text-slate-600 dark:text-slate-300">
