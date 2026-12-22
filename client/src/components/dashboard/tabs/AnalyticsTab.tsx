@@ -7,7 +7,7 @@ import {
   AnalyticsData,
   AnalyticsHeader,
   AnalyticsMonthlyBarChart,
-  AnalyticsRetroActionTable,
+  AnalyticsActionDonutCharts,
   AnalyticsSkeleton,
 } from './analytics';
 
@@ -143,7 +143,7 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({
             yearSummary={data.yearSummary}
           />
 
-          <AnalyticsRetroActionTable
+          <AnalyticsActionDonutCharts
             retros={data.retroActionAnalytics || data.retroTrends || []}
             selectedYear={data.selectedYear || selectedYear}
           />

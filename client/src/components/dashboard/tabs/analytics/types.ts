@@ -15,8 +15,10 @@ export interface RetroActionItemDetail {
   id: string;
   text: string;
   status: 'todo' | 'in_progress' | 'in_review' | 'done' | string;
+  priority?: 'critical' | 'high' | 'medium' | 'low' | string;
   assignedToName: string | null;
   assignedToEmail: string | null;
+  assignedToRole?: string | null;
   assignedDate: string | null;
   dueDate: string | null;
   author: string | null;

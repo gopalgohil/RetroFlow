@@ -2265,6 +2265,8 @@ class RetroService {
           matchedSprintItem?.assignee?.email ||
           (assignedStr.includes('@') ? assignedStr : null);
 
+        let assignedRole = null;
+
         if (linkedProject?.members || linkedProject?.lead) {
           const candidateMembers = [...(linkedProject.members || [])];
           if (linkedProject.lead) candidateMembers.push(linkedProject.lead);
@@ -2281,6 +2283,7 @@ class RetroService {
           if (matchedMember) {
             assignedName = matchedMember.name;
             assignedEmail = (matchedMember.email || '').toLowerCase().trim();
+            assignedRole = matchedMember.role || (matchedMember === linkedProject.lead ? 'Manager' : 'Developer');
           }
         }
 
@@ -2307,8 +2310,10 @@ class RetroService {
           id: c.cardId || (c._id ? c._id.toString() : Math.random().toString()),
           text: c.text || 'Action Item',
           status: matchedSprintItem?.status || c.status || 'todo',
+          priority: (matchedSprintItem?.priority || c.priority || 'medium').toLowerCase(),
           assignedToName: assignedName && assignedName !== 'Unassigned' ? assignedName : null,
           assignedToEmail: assignedEmail || null,
+          assignedToRole: assignedRole || null,
           assignedDate: matchedSprintItem?.createdAt || c.assignedDate || c.assignedAt || c.createdAt || null,
           dueDate: effectiveDueDate,
           author: c.author || null,
