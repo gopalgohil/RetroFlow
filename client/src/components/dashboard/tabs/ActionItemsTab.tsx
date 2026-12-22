@@ -144,6 +144,7 @@ export const ActionItemsTab: React.FC<ActionItemsTabProps> = ({
     let result = filteredItems;
     if (quickFilter) {
       result = result.filter((i) => {
+        if (quickFilter === 'completed') return i.status === 'done';
         if (i.status === 'done') return false;
         if (quickFilter === 'unassigned') return !i.assignee?.name;
         const diff = getDueDayDiff(i, todayMs);
@@ -214,10 +215,21 @@ export const ActionItemsTab: React.FC<ActionItemsTabProps> = ({
     return [1, '...', activePage - 1, activePage, activePage + 1, '...', totalPages];
   }, [totalPages, activePage]);
 
+  const handleQuickFilterChange = useCallback(
+    (nextFilter: ActionItemsQuickFilter) => {
+      setQuickFilter(nextFilter);
+      if (nextFilter && selectedStatus !== 'all') {
+        setSelectedStatus('all');
+      }
+    },
+    [selectedStatus, setSelectedStatus]
+  );
+
   const handleStatusFilterChange = useCallback(
     (newStatus: string) => {
       if (newStatus === selectedStatus) return;
       setIsFilterLoading(true);
+      setQuickFilter(null);
       setSelectedStatus(newStatus);
       setTimeout(() => {
         setIsFilterLoading(false);
@@ -316,7 +328,7 @@ export const ActionItemsTab: React.FC<ActionItemsTabProps> = ({
         metrics={metrics}
         attention={attention}
         activeQuickFilter={quickFilter}
-        onQuickFilterChange={setQuickFilter}
+        onQuickFilterChange={handleQuickFilterChange}
       />
 
       <ActionItemsFilters

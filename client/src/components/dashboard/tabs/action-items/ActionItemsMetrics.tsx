@@ -3,7 +3,7 @@
 import React from 'react';
 import { AlertTriangle, UserX, CheckCircle2 } from 'lucide-react';
 
-export type ActionItemsQuickFilter = 'overdue' | 'dueSoon' | 'unassigned' | null;
+export type ActionItemsQuickFilter = 'overdue' | 'dueSoon' | 'unassigned' | 'completed' | null;
 
 interface ActionItemsMetricsProps {
   metrics: {
@@ -24,7 +24,12 @@ interface ActionItemsMetricsProps {
 }
 
 export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
-  ({ metrics, attention }) => {
+  ({ metrics, attention, activeQuickFilter = null, onQuickFilterChange }) => {
+    const toggleFilter = (id: Exclude<ActionItemsQuickFilter, null>) => {
+      if (!onQuickFilterChange) return;
+      onQuickFilterChange(activeQuickFilter === id ? null : id);
+    };
+
     const actionCards = [
       {
         id: 'overdue' as const,
@@ -34,6 +39,7 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
         icon: AlertTriangle,
         tone: attention.overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-white',
         iconTone: 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400',
+        activeRing: 'border-rose-400 dark:border-rose-500/70 ring-2 ring-rose-500/20 bg-rose-50/40 dark:bg-rose-950/20',
       },
       {
         id: 'unassigned' as const,
@@ -43,6 +49,7 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
         icon: UserX,
         tone: 'text-slate-900 dark:text-white',
         iconTone: 'bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-slate-300',
+        activeRing: 'border-[#5cb028] dark:border-[#88c958] ring-2 ring-[#5cb028]/20 dark:ring-[#88c958]/20 bg-[#eaf5e3]/40 dark:bg-[#88c958]/10',
       },
     ];
 
@@ -50,10 +57,18 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {actionCards.map((card) => {
           const Icon = card.icon;
+          const isSelected = activeQuickFilter === card.id;
           return (
-            <div
+            <button
               key={card.id}
-              className="p-4 rounded-xl bg-white dark:bg-[#0e1015] border border-slate-200/90 dark:border-white/[0.08]"
+              type="button"
+              onClick={() => toggleFilter(card.id)}
+              aria-pressed={isSelected}
+              className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                isSelected
+                  ? card.activeRing
+                  : 'bg-white dark:bg-[#0e1015] border-slate-200/90 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 hover:shadow-xs'
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium text-slate-600 dark:text-slate-400">{card.label}</span>
@@ -63,11 +78,20 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
               </div>
               <p className={`mt-1 text-2xl font-bold tabular-nums ${card.tone}`}>{card.value}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">{card.hint}</p>
-            </div>
+            </button>
           );
         })}
 
-        <div className="p-4 rounded-xl bg-white dark:bg-[#0e1015] border border-slate-200/90 dark:border-white/[0.08]">
+        <button
+          type="button"
+          onClick={() => toggleFilter('completed')}
+          aria-pressed={activeQuickFilter === 'completed'}
+          className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+            activeQuickFilter === 'completed'
+              ? 'border-[#5cb028] dark:border-[#88c958] ring-2 ring-[#5cb028]/20 dark:ring-[#88c958]/20 bg-[#eaf5e3]/40 dark:bg-[#88c958]/10'
+              : 'bg-white dark:bg-[#0e1015] border-slate-200/90 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/20 hover:shadow-xs'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium text-slate-600 dark:text-slate-400">Completed</span>
             <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#eaf5e3] text-[#3d8318] dark:bg-[#88c958]/15 dark:text-[#88c958]">
@@ -89,7 +113,7 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
               {metrics.completionRate}%
             </span>
           </div>
-        </div>
+        </button>
       </div>
     );
   }
