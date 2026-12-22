@@ -145,11 +145,19 @@ class CronService {
             },
             {
               topicId: crypto.randomUUID(),
+              title: "What didn't go well?",
+              description: 'Challenges, misses, or things that went wrong',
+              icon: 'frown',
+              color: '#F59E0B',
+              order: 1,
+            },
+            {
+              topicId: crypto.randomUUID(),
               title: 'What could be improved?',
               description: 'Bottlenecks, frictions, or blockers to resolve',
               icon: 'frown',
               color: '#F43F5E',
-              order: 1,
+              order: 2,
             },
             {
               topicId: crypto.randomUUID(),
@@ -157,7 +165,7 @@ class CronService {
               description: 'Concrete deliverables for the upcoming sprint',
               icon: 'target',
               color: '#0EA5E9',
-              order: 2,
+              order: 3,
             },
           ];
 

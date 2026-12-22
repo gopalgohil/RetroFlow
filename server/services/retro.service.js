@@ -389,8 +389,9 @@ class RetroService {
 
     const topics = [
       { topicId: 'topic-1', title: 'What went well? 🚀', description: 'Celebrations, wins, and team velocity achievements', icon: 'smile', color: '#10B981', order: 0 },
-      { topicId: 'topic-2', title: 'What could be improved? ⚠️', description: 'Frictions, blockers, delays, or architectural debt', icon: 'frown', color: '#F43F5E', order: 1 },
-      { topicId: 'topic-3', title: 'Action Items 🎯', description: 'Concrete backlog deliverables for the upcoming sprint', icon: 'target', color: '#0EA5E9', order: 2 },
+      { topicId: 'topic-2', title: "What didn't go well?", description: 'Challenges, misses, or things that went wrong', icon: 'frown', color: '#F59E0B', order: 1 },
+      { topicId: 'topic-3', title: 'What could be improved? ⚠️', description: 'Frictions, blockers, delays, or architectural debt', icon: 'frown', color: '#F43F5E', order: 2 },
+      { topicId: 'topic-4', title: 'Action Items 🎯', description: 'Concrete backlog deliverables for the upcoming sprint', icon: 'target', color: '#0EA5E9', order: 3 },
     ];
 
     let cards = [];

@@ -675,6 +675,7 @@ export const SessionList: React.FC<SessionListProps> = ({
                 ? session.topics
                 : [
                     { title: 'What went well?', color: '#88c958' },
+                    { title: "What didn't go well?", color: '#F59E0B' },
                     { title: 'What could be improved?', color: '#F43F5E' },
                     { title: 'Action Items', color: '#0EA5E9' },
                   ];

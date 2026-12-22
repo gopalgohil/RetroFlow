@@ -72,6 +72,7 @@ const TEMPLATE_PRESETS = [
     theme: 'standard',
     topics: [
       { title: 'What went well?', description: 'Things we are happy or proud of', icon: 'smile', color: '#10B981' },
+      { title: "What didn't go well?", description: 'Challenges, misses, or things that went wrong', icon: 'frown', color: '#F59E0B' },
       { title: 'What could be improved?', description: 'Blockers, frictions, or slowdowns', icon: 'frown', color: '#F43F5E' },
       { title: 'Action Items', description: 'Concrete tasks for the next sprint', icon: 'target', color: '#0EA5E9' },
     ],
@@ -242,19 +243,27 @@ export const CustomizeRetroModal: React.FC<CustomizeRetroModalProps> = ({
         },
         {
           topicId: 'topic-2',
-          title: 'What could be improved?',
-          description: 'Blockers, frictions, or slowdowns encountered',
+          title: "What didn't go well?",
+          description: 'Challenges, misses, or things that went wrong',
           icon: 'frown',
-          color: '#F43F5E',
+          color: '#F59E0B',
           order: 1,
         },
         {
           topicId: 'topic-3',
+          title: 'What could be improved?',
+          description: 'Blockers, frictions, or slowdowns encountered',
+          icon: 'frown',
+          color: '#F43F5E',
+          order: 2,
+        },
+        {
+          topicId: 'topic-4',
           title: 'Action Items',
           description: 'Concrete backlog deliverables for upcoming sprint',
           icon: 'target',
           color: '#0EA5E9',
-          order: 2,
+          order: 3,
         },
       ]);
     } else {
@@ -281,19 +290,27 @@ export const CustomizeRetroModal: React.FC<CustomizeRetroModalProps> = ({
         },
         {
           topicId: 'topic-2',
-          title: 'What could be improved?',
-          description: 'Bottlenecks, frictions, or slowdowns',
+          title: "What didn't go well?",
+          description: 'Challenges, misses, or things that went wrong',
           icon: 'frown',
-          color: '#F43F5E',
+          color: '#F59E0B',
           order: 1,
         },
         {
           topicId: 'topic-3',
+          title: 'What could be improved?',
+          description: 'Bottlenecks, frictions, or slowdowns',
+          icon: 'frown',
+          color: '#F43F5E',
+          order: 2,
+        },
+        {
+          topicId: 'topic-4',
           title: 'Action Items',
           description: 'Concrete deliverables for the upcoming sprint',
           icon: 'target',
           color: '#0EA5E9',
-          order: 2,
+          order: 3,
         },
       ]);
     }
