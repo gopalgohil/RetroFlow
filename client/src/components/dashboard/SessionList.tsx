@@ -69,6 +69,15 @@ const getProjectAvatarColor = (seed: string) => {
 
 type TimeStatus = { label: string; className: string; dotClassName: string; rank: number };
 
+const isSessionOverdue = (session: RetroBoard, now: number): boolean => {
+  if (session.status === 'completed' || session.status === 'draft') return false;
+  const start = session.startDate ? new Date(session.startDate).getTime() : NaN;
+  if (!isNaN(start) && start > now) return false;
+  const end = session.endDate ? new Date(session.endDate).getTime() : NaN;
+  if (isNaN(end)) return false;
+  return Math.ceil((end - now) / DAY_MS) < 0;
+};
+
 // Time-based status shown on each card instead of a plain "ACTIVE" badge.
 const getTimeStatus = (session: RetroBoard, now: number): TimeStatus => {
   if (session.status === 'completed') {
@@ -165,7 +174,7 @@ export const SessionList: React.FC<SessionListProps> = ({
   searchQuery = '',
   onSearchChange,
 }) => {
-  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'completed'>('active');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'completed' | 'overdue'>('active');
   const [selectedProject, setSelectedProject] = useState<string>('all');
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
   const projectDropdownRef = useRef<HTMLDivElement>(null);
@@ -328,6 +337,7 @@ export const SessionList: React.FC<SessionListProps> = ({
       .filter((s) => {
         if (activeFilter === 'active' && s.status !== 'active') return false;
         if (activeFilter === 'completed' && s.status !== 'completed') return false;
+        if (activeFilter === 'overdue' && !isSessionOverdue(s, now)) return false;
         return true;
       })
       .sort((a, b) => {
@@ -347,7 +357,7 @@ export const SessionList: React.FC<SessionListProps> = ({
   const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalItems);
   const paginatedSessions = filteredSessions.slice(startIndex, endIndex);
 
-  const handleTabClick = (tabId: 'all' | 'active' | 'completed') => {
+  const handleTabClick = (tabId: 'all' | 'active' | 'completed' | 'overdue') => {
     if (tabId === activeFilter) return;
     setIsFilterLoading(true);
     setActiveFilter(tabId);
@@ -414,11 +424,16 @@ export const SessionList: React.FC<SessionListProps> = ({
     [projectScopedSessions]
   );
   const allCount = projectScopedSessions.length;
+  const overdueCount = React.useMemo(
+    () => projectScopedSessions.filter((s) => isSessionOverdue(s, now)).length,
+    [projectScopedSessions, now]
+  );
 
   const tabs = [
     { id: 'active', label: 'Active Sessions', count: activeCount },
     { id: 'completed', label: 'Completed', count: completedCount },
     { id: 'all', label: 'All Sessions', count: allCount },
+    { id: 'overdue', label: 'Overdue', count: overdueCount },
   ];
 
   return (
