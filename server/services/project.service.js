@@ -3310,6 +3310,7 @@ class ProjectService {
       throw new Error(`Retrospective "${retroIdOrToken}" not found in project ${project.name}`);
     }
 
+    const wasCompleted = retro.status === 'completed';
     if (payload.title) retro.title = payload.title.trim();
     if (payload.scheduledDate) retro.scheduledDate = payload.scheduledDate;
     if (payload.startDate !== undefined) retro.startDate = payload.startDate;
@@ -3317,14 +3318,22 @@ class ProjectService {
     if (payload.sprintName) retro.sprintName = payload.sprintName.trim();
     if (payload.status) retro.status = payload.status;
 
+    if (!wasCompleted && retro.status === 'completed' && payload.endDate === undefined) {
+      const todayStr = new Date().toISOString().split('T')[0];
+      retro.endDate = todayStr;
+      if (retro.startDate && String(retro.startDate).split('T')[0] > todayStr) {
+        retro.startDate = todayStr;
+      }
+    }
+
     // Sync with matching sprint in project.sprints
     let sprintNum = 1;
     const sMatch = (retro.sprintName || retro.title || '').match(/\d+/);
     if (sMatch) sprintNum = parseInt(sMatch[0], 10);
     const matchingSprint = project.sprints?.find((s) => s.number === sprintNum || (s.name && s.name.toLowerCase().startsWith(`sprint ${sprintNum}`)));
     if (matchingSprint) {
-      if (payload.startDate !== undefined) matchingSprint.startDate = payload.startDate;
-      if (payload.endDate !== undefined) matchingSprint.endDate = payload.endDate;
+      if (retro.startDate) matchingSprint.startDate = String(retro.startDate).split('T')[0];
+      if (retro.endDate) matchingSprint.endDate = String(retro.endDate).split('T')[0];
       if (matchingSprint.startDate && matchingSprint.endDate) {
         const sEnd = new Date(matchingSprint.endDate).getTime();
         const sStart = new Date(matchingSprint.startDate).getTime();
@@ -3351,8 +3360,8 @@ class ProjectService {
         sprintName: retro.sprintName,
         status: retro.status,
       };
-      if (payload.startDate !== undefined) updateFields.startDate = payload.startDate;
-      if (payload.endDate !== undefined) updateFields.endDate = payload.endDate;
+      if (retro.startDate !== undefined) updateFields.startDate = retro.startDate;
+      if (retro.endDate !== undefined) updateFields.endDate = retro.endDate;
 
       await RetroBoard.updateOne(
         { $or: [{ _id: retroIdOrToken }, { shareToken: retroIdOrToken }] },

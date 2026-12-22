@@ -820,7 +820,22 @@ class RetroService {
       }
     }
 
+    const wasCompleted = retro.status === 'completed';
     Object.assign(retro, payload);
+
+    // When a retro is ended/completed, record today as its actual endDate so the next retro starts the following day.
+    if (!wasCompleted && retro.status === 'completed' && payload.endDate === undefined) {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+      retro.endDate = todayDate;
+      if (retro.startDate) {
+        const startStr = new Date(retro.startDate).toISOString().split('T')[0];
+        if (startStr > todayStr) {
+          retro.startDate = todayDate;
+        }
+      }
+    }
+
     await retro.save();
 
     if (retro.projectId || retro.projectKey) {
