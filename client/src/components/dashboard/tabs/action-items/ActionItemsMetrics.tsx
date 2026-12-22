@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, CalendarClock, UserX, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, UserX, CheckCircle2 } from 'lucide-react';
 
 export type ActionItemsQuickFilter = 'overdue' | 'dueSoon' | 'unassigned' | null;
 
@@ -36,15 +36,6 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
         iconTone: 'bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400',
       },
       {
-        id: 'dueSoon' as const,
-        label: 'Due in 7 days',
-        value: attention.dueSoon,
-        hint: 'Coming up next',
-        icon: CalendarClock,
-        tone: attention.dueSoon > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white',
-        iconTone: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
-      },
-      {
         id: 'unassigned' as const,
         label: 'Unassigned',
         value: attention.unassigned,
@@ -56,7 +47,7 @@ export const ActionItemsMetrics: React.FC<ActionItemsMetricsProps> = React.memo(
     ];
 
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {actionCards.map((card) => {
           const Icon = card.icon;
           return (
