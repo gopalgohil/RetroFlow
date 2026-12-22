@@ -129,6 +129,9 @@ export default function LiveRetroBoardPage({
         projectId={session.retro.projectId}
         projectKey={session.retro.projectKey}
         sprintName={session.retro.sprintName}
+        startDate={session.retro.startDate}
+        endDate={session.retro.endDate}
+        scheduledDate={session.retro.scheduledDate || session.retro.createdAt}
         userRole={session.effectiveUserRole}
         isClosed={isClosed}
         onToggleReveal={() => session.setIsRevealed((prev) => !prev)}

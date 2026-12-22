@@ -5,8 +5,9 @@ import { useRoleLabel } from '@/hooks/useAssignableRoles';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Eye, EyeOff, Share2, Sparkles, Lock, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Share2, Sparkles, Lock, RotateCcw, CheckCircle2, Calendar } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { formatRetroDateRange } from '@/lib/dateUtils';
 
 export interface RetroHeaderProps {
   title: string;
@@ -22,6 +23,9 @@ export interface RetroHeaderProps {
   projectId?: string;
   projectKey?: string;
   sprintName?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  scheduledDate?: string | null;
   userRole?: string;
   isClosed?: boolean;
   onToggleReveal: () => void;
@@ -44,6 +48,9 @@ export const RetroHeader: React.FC<RetroHeaderProps> = memo(function RetroHeader
   projectId,
   projectKey,
   sprintName,
+  startDate,
+  endDate,
+  scheduledDate,
   userRole,
   isClosed = false,
   onToggleReveal,
@@ -53,6 +60,7 @@ export const RetroHeader: React.FC<RetroHeaderProps> = memo(function RetroHeader
 }) {
   const router = useRouter();
   const roleLabel = useRoleLabel();
+  const dateDisplay = formatRetroDateRange(startDate, endDate, scheduledDate);
 
   const handleGoBack = () => {
     if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -115,10 +123,16 @@ export const RetroHeader: React.FC<RetroHeaderProps> = memo(function RetroHeader
         )}
 
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
               {title}
             </h1>
+            {dateDisplay && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/[0.08] text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <Calendar className="w-3 h-3 text-slate-400 dark:text-slate-400 shrink-0" />
+                <span>{dateDisplay}</span>
+              </span>
+            )}
           </div>
           {description && (
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-md truncate">{description}</p>
