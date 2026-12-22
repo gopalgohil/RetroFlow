@@ -253,6 +253,7 @@ class RetroService {
       if (userEmail) {
         try {
           const userProjects = await Project.find({
+            isArchived: { $ne: true },
             $or: [
               { 'lead.email': { $regex: new RegExp(`^${userEmail}$`, 'i') } },
               { 'members.email': { $regex: new RegExp(`^${userEmail}$`, 'i') } },
@@ -284,7 +285,7 @@ class RetroService {
     }
 
     try {
-      const activeProjects = await Project.find({}).select('_id key').lean();
+      const activeProjects = await Project.find({ isArchived: { $ne: true } }).select('_id key').lean();
       const activeProjectIds = activeProjects.map((p) => p._id);
       const activeProjectKeys = activeProjects.map((p) => p.key).filter(Boolean);
 
