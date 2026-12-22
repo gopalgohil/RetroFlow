@@ -20,6 +20,7 @@ import {
   ChevronUp,
   ChevronDown,
   Check,
+  Info,
 } from 'lucide-react';
 import { RetroTopic, RetroBoard, CreateRetroPayload } from '@/types/retro';
 
@@ -802,6 +803,13 @@ export const CustomizeRetroModal: React.FC<CustomizeRetroModalProps> = ({
                     </p>
                   )}
                 </div>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#12151c] border border-slate-200/80 dark:border-white/[0.08] flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-[#5cb028] dark:text-[#88c958] shrink-0 mt-0.5" />
+                <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-1 list-disc list-inside leading-relaxed">
+                  <li>Monthly retro board creation will be triggered on the 1st, only if all previous boards are closed.</li>
+                </ul>
               </div>
             </div>
           )}
