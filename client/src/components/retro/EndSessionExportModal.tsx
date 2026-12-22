@@ -16,7 +16,6 @@ import {
   AlertCircle,
   Plus,
   X,
-  Calendar,
 } from 'lucide-react';
 import { RetroTopic, StickyCard } from '@/types/retro';
 import { useRetroProjectIntegration } from '@/hooks/useRetroProjectIntegration';
@@ -297,9 +296,6 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
     );
   }, [sprintOptions, selectedSprintId, suggestedSprint, nextSprint]);
 
-  const sprintMinDate = currentSprint?.startDate ? currentSprint.startDate.split('T')[0] : '';
-  const sprintMaxDate = currentSprint?.endDate ? currentSprint.endDate.split('T')[0] : '';
-
   const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
   const projectDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -402,6 +398,9 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
     const sprintIdToUse =
       selectedSprintId || currentSprint?.id || suggestedSprint?.id || selectedProject.sprints[0]?.id;
 
+    const now = new Date();
+    const endSessionDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
     const itemsToExport = actionCards
       .filter((c) => selectedCardIds.includes(c.id))
       .map((c) => {
@@ -418,7 +417,7 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
           text: c.text,
           storyPoints: cfg.storyPoints,
           priority: cfg.priority,
-          dueDate: cfg.dueDate || currentSprint?.endDate || undefined,
+          dueDate: endSessionDateStr,
           assignee: matchedMember
             ? {
                 name: matchedMember.name,
@@ -430,21 +429,6 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
             : undefined,
         };
       });
-
-    if (sprintMinDate) {
-      const sStartMs = new Date(sprintMinDate).getTime();
-
-      for (const item of itemsToExport) {
-        if (item.dueDate) {
-          const itemDue = item.dueDate.split('T')[0];
-          const dueMs = new Date(itemDue).getTime();
-          if (dueMs < sStartMs) {
-            alert(`Due date for "${item.text.slice(0, 35)}..." cannot be earlier than sprint start date (${sprintMinDate}).`);
-            return;
-          }
-        }
-      }
-    }
 
     const exportResult = await exportActionItems({
       projectId: selectedProject.id,
@@ -1054,29 +1038,6 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
                                   </option>
                                 ))}
                               </select>
-                            </div>
-
-                            <div
-                              className="flex items-center gap-1.5"
-                              title={
-                                'Task Deadline (Can be set to any future date, including next month)'
-                              }
-                            >
-                              <Calendar className="w-3 h-3 text-slate-400 dark:text-slate-500 shrink-0" />
-                              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 select-none">
-                                Due:
-                              </span>
-                              <input
-                                type="date"
-                                min={sprintMinDate || undefined}
-                                value={cfg.dueDate || sprintMaxDate || ''}
-                                onChange={(e) =>
-                                  handleUpdateItemConfig(card.id, {
-                                    dueDate: e.target.value,
-                                  })
-                                }
-                                className="px-2 py-1 bg-white dark:bg-[#141720] border border-slate-200 dark:border-white/[0.08] rounded-lg text-[11px] text-slate-800 dark:text-slate-200 font-semibold focus:outline-none focus:ring-1 focus:ring-[#88c958] cursor-pointer"
-                              />
                             </div>
                           </div>
                         )}
