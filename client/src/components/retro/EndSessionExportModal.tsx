@@ -300,22 +300,28 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
   const sprintMinDate = currentSprint?.startDate ? currentSprint.startDate.split('T')[0] : '';
   const sprintMaxDate = currentSprint?.endDate ? currentSprint.endDate.split('T')[0] : '';
 
+  const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
+  const projectDropdownRef = useRef<HTMLDivElement>(null);
+
   const [isSprintDropdownOpen, setIsSprintDropdownOpen] = useState(false);
   const sprintDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
+      if (projectDropdownRef.current && !projectDropdownRef.current.contains(e.target as Node)) {
+        setIsProjectDropdownOpen(false);
+      }
       if (sprintDropdownRef.current && !sprintDropdownRef.current.contains(e.target as Node)) {
         setIsSprintDropdownOpen(false);
       }
     };
-    if (isSprintDropdownOpen) {
+    if (isProjectDropdownOpen || isSprintDropdownOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [isSprintDropdownOpen]);
+  }, [isProjectDropdownOpen, isSprintDropdownOpen]);
 
   const handleToggleCard = (cardId: string) => {
     const card = actionCards.find((c) => c.id === cardId);
@@ -718,33 +724,70 @@ export const EndSessionExportModal: React.FC<EndSessionExportModalProps> = ({
             </div>
           )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#12151c] border border-slate-200/90 dark:border-white/[0.08]">
-              <div className="space-y-1">
+              <div className="space-y-1 relative" ref={projectDropdownRef}>
                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                   Target Project
                 </label>
-                <div className="relative">
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => {
-                      const newProjId = e.target.value;
-                      setSelectedProjectId(newProjId);
-                      const p = projects.find((proj) => proj.id === newProjId);
-                      if (p) {
-                        const sugg = getSuggestedSprint(p.id);
-                        setSelectedSprintId(sugg?.id || p.sprints[0]?.id || '');
-                      }
-                      setIsSprintDropdownOpen(false);
-                    }}
-                    className="w-full px-3 py-2 bg-white dark:bg-[#141720] border border-slate-200 dark:border-white/[0.08] rounded-xl text-xs text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-[#88c958]/30 focus:border-[#88c958] cursor-pointer appearance-none pr-8"
-                  >
-                    {projects.map((proj) => (
-                      <option key={proj.id} value={proj.id} className="dark:bg-[#141720]">
-                        {proj.name} ({proj.key})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsProjectDropdownOpen((prev) => !prev);
+                    setIsSprintDropdownOpen(false);
+                  }}
+                  className={`w-full px-3 py-2 bg-white dark:bg-[#141720] border rounded-xl text-xs font-semibold cursor-pointer flex items-center justify-between gap-2 transition-all ${
+                    isProjectDropdownOpen
+                      ? 'border-[#88c958] ring-2 ring-[#88c958]/25 shadow-xs'
+                      : 'border-slate-200 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/[0.15]'
+                  }`}
+                  aria-expanded={isProjectDropdownOpen}
+                >
+                  <span className="truncate text-slate-900 dark:text-white font-bold">
+                    {selectedProject ? `${selectedProject.name} (${selectedProject.key})` : 'Select project'}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${
+                      isProjectDropdownOpen ? 'rotate-180 text-[#88c958]' : ''
+                    }`}
+                  />
+                </button>
+
+                {isProjectDropdownOpen && (
+                  <div className="absolute z-50 top-full left-0 right-0 w-full mt-1.5 bg-white dark:bg-[#161a23] border border-slate-200 dark:border-white/[0.1] rounded-xl shadow-2xl p-1.5 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                    <div className="max-h-[210px] overflow-y-auto space-y-0.5 pr-0.5 overscroll-contain">
+                      {projects.length === 0 ? (
+                        <div className="px-3 py-3 text-center text-xs text-slate-400">
+                          No projects available
+                        </div>
+                      ) : (
+                        projects.map((proj) => {
+                          const isSelected = proj.id === selectedProjectId;
+                          return (
+                            <button
+                              key={proj.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedProjectId(proj.id);
+                                const sugg = getSuggestedSprint(proj.id);
+                                setSelectedSprintId(sugg?.id || proj.sprints[0]?.id || '');
+                                setIsProjectDropdownOpen(false);
+                                setIsSprintDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-between gap-2 cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#88c958]/15 text-[#3d8318] dark:text-[#88c958] font-bold'
+                                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.05]'
+                              }`}
+                            >
+                              <span className="truncate">{proj.name} ({proj.key})</span>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[#5cb028] dark:text-[#88c958] shrink-0" />}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1 relative" ref={sprintDropdownRef}>
