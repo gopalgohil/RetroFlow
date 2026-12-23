@@ -24,11 +24,11 @@ export const ActionItemsEmptyState: React.FC<ActionItemsEmptyStateProps> = React
             ? 'No Action Items Assigned'
             : 'No Matching Action Items'}
         </h3>
-        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-          {totalCount === 0
-            ? 'Great job! You have no pending action items derived from retrospective sessions. Create a retrospective to identify upcoming deliverables.'
-            : 'No items match your active search or filter criteria. Try adjusting or clearing your filters.'}
-        </p>
+        {totalCount > 0 && (
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            No items match your active search or filter criteria. Try adjusting or clearing your filters.
+          </p>
+        )}
       </div>
       {hasActiveFilters && (
         <button
