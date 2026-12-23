@@ -528,13 +528,13 @@ export const ProjectsTab: React.FC<ProjectsTabProps> = ({
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 {canCreateProject ? 'No Projects in Workspace' : 'No Assigned Projects'}
               </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                {canCreateProject
-                  ? 'Initialize your first Scrum or Kanban agile delivery project above.'
-                  : `You haven't been assigned to any project yet. Only projects where your email (${
-                      currentUser?.email || 'your account'
-                    }) is added will appear here.`}
-              </p>
+              {!canCreateProject && (
+                <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                  {`You haven't been assigned to any project yet. Only projects where your email (${
+                    currentUser?.email || 'your account'
+                  }) is added will appear here.`}
+                </p>
+              )}
             </div>
             {!canCreateProject && (
               <p className="text-xs text-slate-400 dark:text-slate-500">
