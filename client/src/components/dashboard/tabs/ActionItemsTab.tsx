@@ -299,27 +299,31 @@ export const ActionItemsTab: React.FC<ActionItemsTabProps> = ({
           </p>
         </div>
 
-        {isSuperOrWorkspaceAdmin && <DownloadCsvButton label="Download all projects (CSV)" />}
+        {(isSuperOrWorkspaceAdmin || isAdmin || isManager) && (
+          <div className="flex flex-wrap items-center gap-3 shrink-0 self-start sm:self-auto">
+            {isSuperOrWorkspaceAdmin && <DownloadCsvButton label="Download all projects (CSV)" />}
 
-        {(isAdmin || isManager) && (
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#0e1015] border border-slate-200/80 dark:border-white/[0.08] shrink-0 self-start sm:self-auto">
-            {[
-              { value: false, label: 'My items' },
-              { value: true, label: 'All team items' },
-            ].map((opt) => (
-              <button
-                key={opt.label}
-                onClick={() => handleToggleTeamView(opt.value)}
-                aria-pressed={viewAllTeam === opt.value}
-                className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
-                  viewAllTeam === opt.value
-                    ? 'bg-white dark:bg-[#141720] text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+            {(isAdmin || isManager) && (
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100/90 dark:bg-[#0e1015] border border-slate-200/80 dark:border-white/[0.08] shrink-0">
+                {[
+                  { value: false, label: 'My items' },
+                  { value: true, label: 'All team items' },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    onClick={() => handleToggleTeamView(opt.value)}
+                    aria-pressed={viewAllTeam === opt.value}
+                    className={`px-3.5 py-1.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                      viewAllTeam === opt.value
+                        ? 'bg-white dark:bg-[#141720] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
