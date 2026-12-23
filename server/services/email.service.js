@@ -1,5 +1,7 @@
 import env from '../config/env.js';
 import { getSuperAdminEmail } from '../config/admin.config.js';
+import User from '../models/User.js';
+import { isAllowedCompanyEmail } from '../validations/auth.js';
 
 class EmailService {
   getClientUrl() {
@@ -741,7 +743,31 @@ class EmailService {
 
   async notifyAdminNewUser({ user, reviewUrl }) {
     try {
-      const adminEmail = getSuperAdminEmail();
+      const recipientSet = new Set();
+      const superAdminEmail = getSuperAdminEmail();
+      if (superAdminEmail) {
+        recipientSet.add(superAdminEmail.toLowerCase().trim());
+      }
+
+      try {
+        const adminUsers = await User.find({
+          role: { $regex: /^admin$/i },
+          status: { $ne: 'rejected' },
+          isApproved: { $ne: false },
+        })
+          .select('email')
+          .lean();
+
+        adminUsers.forEach((a) => {
+          const email = (a.email || '').toLowerCase().trim();
+          if (email && isAllowedCompanyEmail(email)) {
+            recipientSet.add(email);
+          }
+        });
+      } catch (dbErr) {
+        console.warn('[Brevo] Failed to load admin emails, using fallback super admin:', dbErr.message);
+      }
+
       const url = this.cleanUrl(reviewUrl, '/dashboard?tab=members');
       const htmlContent = this.getAdminNewUserPendingTemplate({
         userName: user.name || 'New User',
@@ -749,11 +775,20 @@ class EmailService {
         registeredAt: new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
         reviewUrl: url,
       });
-      return await this.sendEmail({
-        to: adminEmail,
-        subject: `New User Registration Awaiting Approval - ${user.name || user.email}`,
-        htmlContent,
-      });
+      const subject = `New User Registration Awaiting Approval - ${user.name || user.email}`;
+
+      const results = await Promise.allSettled(
+        Array.from(recipientSet).map((adminEmail) =>
+          this.sendEmail({
+            to: adminEmail,
+            subject,
+            htmlContent,
+          })
+        )
+      );
+
+      const fulfilled = results.find((r) => r.status === 'fulfilled');
+      return fulfilled ? fulfilled.value : { success: true };
     } catch (err) {
       console.error('[Brevo] Failed to dispatch admin pending notification:', err.message);
       return { success: false, error: err.message };
