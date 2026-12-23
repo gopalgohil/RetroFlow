@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import Image from 'next/image';
 import {
   LayoutDashboard,
@@ -181,9 +182,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           isCollapsed ? 'justify-center px-2' : 'justify-between pl-[34px] pr-4'
         }`}>
           {!isCollapsed && (
-            <div
-              className="flex items-center select-none overflow-hidden"
-              title="Digiflux RetroFlow"
+            <Link
+              href="/dashboard"
+              onClick={() => {
+                setActiveTab('projects');
+                if (onCloseMobile) onCloseMobile();
+              }}
+              className="flex items-center select-none overflow-hidden cursor-pointer hover:opacity-85 transition-opacity"
+              title="Go to Home Page"
             >
               <Image
                 src="/logo.svg"
@@ -194,11 +200,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 priority
                 unoptimized
               />
-            </div>
+            </Link>
           )}
 
           {isCollapsed && (
-            <div className="flex items-center justify-center" title="Digiflux">
+            <Link
+              href="/dashboard"
+              onClick={() => {
+                setActiveTab('projects');
+                if (onCloseMobile) onCloseMobile();
+              }}
+              className="flex items-center justify-center cursor-pointer hover:opacity-85 transition-opacity"
+              title="Go to Home Page"
+            >
               <Image
                 src="/favicon_1.svg"
                 alt="Digiflux"
@@ -208,7 +222,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 priority
                 unoptimized
               />
-            </div>
+            </Link>
           )}
 
           <button

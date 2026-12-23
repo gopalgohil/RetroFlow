@@ -91,8 +91,8 @@ export const RetroHeader: React.FC<RetroHeaderProps> = memo(function RetroHeader
 
         {!isGuest ? (
           <Link
-            href="/dashboard?tab=sessions"
-            title="Digiflux Retrospective Sessions"
+            href="/dashboard"
+            title="Go to Home Page"
             className="w-8 h-8 rounded-xl bg-[#5cb028] hover:bg-[#4e9921] text-white flex items-center justify-center p-1.5 shadow-xs shrink-0 select-none font-bold dark:bg-[#88c958] dark:hover:bg-[#76b846] dark:text-[#08090a]"
           >
             <Image
