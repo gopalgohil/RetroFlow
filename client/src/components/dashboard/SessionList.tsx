@@ -612,15 +612,15 @@ export const SessionList: React.FC<SessionListProps> = ({
                 ? `No ${activeFilter} sessions found`
                 : 'No retrospective sessions available'}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
-              {localSearch
-                ? 'Try searching by a different sprint title, project key (e.g. DEM), description, or topic name.'
-                : selectedProject !== 'all'
-                ? 'Try switching to "All Projects" or selecting a different project above.'
-                : isAdmin
-                ? 'To create a sprint retrospective session, open your Project and navigate to the Retrospectives tab.'
-                : 'You will see live sprint retrospectives here as soon as your Scrum Master or Admin invites you.'}
-            </p>
+            {(localSearch || selectedProject !== 'all' || !isAdmin) && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+                {localSearch
+                  ? 'Try searching by a different sprint title, project key (e.g. DEM), description, or topic name.'
+                  : selectedProject !== 'all'
+                  ? 'Try switching to "All Projects" or selecting a different project above.'
+                  : 'You will see live sprint retrospectives here as soon as your Scrum Master or Admin invites you.'}
+              </p>
+            )}
           </div>
           {localSearch ? (
             <button
