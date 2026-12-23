@@ -82,11 +82,6 @@ export const signupSchema = z
     confirmPassword: z
       .string()
       .min(1, 'Please confirm your password'),
-    agreedToTerms: z
-      .boolean()
-      .refine((val) => val === true, {
-        message: 'You must agree to the Terms of Service and Privacy Policy',
-      }),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match. Please re-enter identical passwords.',

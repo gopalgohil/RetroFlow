@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Input, Button, Checkbox, Alert } from '@/components/ui';
+import { Input, Button, Alert } from '@/components/ui';
 import { AuthHeader, SocialButton, AuthDivider, AuthFooterLink } from '@/components/auth';
 import { signupSchema, SignupFormData } from '@/lib/validations/auth';
 import { api, ENDPOINTS } from '@/lib/api';
@@ -20,7 +20,6 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onSubmit, onGoogleSignUp
     email: '',
     password: '',
     confirmPassword: '',
-    agreedToTerms: false,
   });
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -232,27 +231,6 @@ export const SignupForm: React.FC<SignupFormProps> = ({ onSubmit, onGoogleSignUp
           required
           autoComplete="new-password"
         />
-
-        <div className="pt-0.5">
-          <Checkbox
-            checked={formData.agreedToTerms}
-            onChange={(e) => handleInputChange('agreedToTerms', e.target.checked)}
-            error={fieldErrors.agreedToTerms}
-            label={
-              <span className="text-xs text-slate-600 dark:text-slate-300">
-                I agree to the{' '}
-                <a href="#" className="font-semibold text-[#88c958] hover:underline">
-                  Terms of Service
-                </a>{' '}
-                and{' '}
-                <a href="#" className="font-semibold text-[#88c958] hover:underline">
-                  Privacy Policy
-                </a>
-                .
-              </span>
-            }
-          />
-        </div>
 
         <Button
           type="submit"
